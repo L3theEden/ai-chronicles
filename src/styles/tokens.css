@@ -1,42 +1,54 @@
 :root {
-  /* Nocturnal Ink & Ember Almanac palette */
-  --bg-ink: #0b111a;
-  --bg-elevated: #121b28;
-  --bg-hover: #182334;
-  --border-subtle: #1f2d40;
-  --border-strong: #2f425c;
+  /* Palette distilled from misty twilight highway, Leica M3 chrome, rose-crimson reticle & cyan glint */
+  --bg-void: #080a0e;
+  --bg-surface: #10131a;
+  --bg-elevated: #151923;
+  --bg-glass: rgba(16, 19, 26, 0.74);
 
-  --text-primary: #eef2f6;
-  --text-muted: #9aa8bc;
-  --text-soft: #7f91a8;
+  --border-hairline: rgba(215, 222, 236, 0.09);
+  --border-strong: rgba(215, 222, 236, 0.18);
+  --border-rose: rgba(242, 73, 124, 0.42);
 
-  /* Single deliberate Prometheus Ember accent */
-  --accent: #e86a33;
-  --accent-soft: rgba(232, 106, 51, 0.16);
-  --accent-muted: #f08857;
+  --chrome-white: #f4f6fa;
+  --mist-silver: #d4dae6;
+  --text-muted: #929cae;
+  --text-dim: #697487;
 
-  /* Archival Paper Folio palette (for the 2026 Letter) */
-  --paper-bg: #f5f7fa;
-  --paper-surface: #ffffff;
-  --paper-border: #dce2ea;
-  --paper-ink: #131a24;
-  --paper-muted: #4b5a6e;
-  --paper-accent: #c85220;
+  /* Signature Optical Accents */
+  --rose: #f2497c;
+  --rose-soft: #ff85ad;
+  --rose-deep: #b82d5a;
+  --rose-glow: rgba(242, 73, 124, 0.26);
 
-  /* Strict 2-font pairing */
-  --font-serif: 'Noto Serif SC', 'Songti SC', 'STSong', Georgia, serif;
+  --cyan: #5ce1e6;
+  --cyan-soft: #96eff2;
+  --cyan-glow: rgba(92, 225, 230, 0.22);
+
+  /* Archival Letter Paper Folio */
+  --paper-ambient: #e9e7e2;
+  --paper-sheet: #f7f5f1;
+  --paper-border: #d9d5cc;
+  --paper-ink: #16181f;
+  --paper-muted: #525968;
+  --paper-rose: #c73262;
+
+  /* Typography */
+  --font-display: 'Cormorant Garamond', 'Noto Serif SC', Georgia, serif;
+  --font-serif: 'Noto Serif SC', 'Songti SC', Georgia, serif;
   --font-sans: 'Noto Sans SC', -apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
 
-  /* Strict 3-size body scale (Hero H1 and Navbar wordmark exempt) */
-  --text-heading: clamp(1.75rem, 2.8vw, 2.35rem);
-  --text-body: 1.0625rem;
+  /* Scale */
+  --text-heading: clamp(1.9rem, 3.2vw, 2.75rem);
+  --text-sub: clamp(1.15rem, 1.5vw, 1.35rem);
+  --text-body: 1.03125rem;
   --text-sm: 0.875rem;
+  --text-xs: 0.78rem;
 
-  /* Layout & motion */
-  --container-max: 1120px;
-  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-  --dur-fast: 180ms;
-  --dur-med: 240ms;
+  /* Layout & Motion */
+  --container-max: 1180px;
+  --ease-cinema: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-snap: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 *,
@@ -47,8 +59,8 @@
 
 html {
   scroll-behavior: smooth;
-  background-color: var(--bg-ink);
-  color: var(--text-primary);
+  background-color: var(--bg-void);
+  color: var(--chrome-white);
   font-family: var(--font-sans);
   font-size: 16px;
   -webkit-font-smoothing: antialiased;
@@ -57,16 +69,17 @@ html {
 
 body {
   margin: 0;
-  background-color: var(--bg-ink);
-  color: var(--text-primary);
+  background-color: var(--bg-void);
+  color: var(--chrome-white);
   font-size: var(--text-body);
-  line-height: 1.75;
+  line-height: 1.8;
   overflow-x: hidden;
 }
 
 h1,
 h2,
 h3,
+h4,
 p,
 ul,
 ol,
@@ -92,7 +105,7 @@ button {
 button:focus-visible,
 a:focus-visible,
 select:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--rose);
   outline-offset: 3px;
 }
 
@@ -100,31 +113,131 @@ select:focus-visible {
   font-variant-numeric: tabular-nums;
 }
 
+.mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
 .container {
   width: 100%;
   max-width: var(--container-max);
   margin-inline: auto;
-  padding-inline: clamp(1.25rem, 4vw, 2.75rem);
+  padding-inline: clamp(1.25rem, 4.2vw, 3rem);
+}
+
+/* Subtle 35mm analog film grain overlay */
+.film-grain {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+  opacity: 0.038;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* Optical shutter flash transition */
+.shutter-flash {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  pointer-events: none;
+  background: radial-gradient(circle at 50% 50%, rgba(255, 240, 246, 0.72), rgba(242, 73, 124, 0.16) 55%, rgba(8, 10, 14, 0.92));
+  animation: shutterPulse 420ms var(--ease-snap) forwards;
+}
+
+@keyframes shutterPulse {
+  0% {
+    opacity: 0;
+  }
+  22% {
+    opacity: 0.85;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* Scroll Focus-Pull Reveal */
+.reveal-stage {
+  opacity: 0;
+  filter: blur(4px);
+  transform: translateY(16px);
+  transition:
+    opacity 460ms var(--ease-cinema),
+    filter 480ms var(--ease-cinema),
+    transform 480ms var(--ease-cinema);
+}
+
+.reveal-stage--in {
+  opacity: 1;
+  filter: blur(0);
+  transform: translateY(0);
 }
 
 .section-block {
-  padding-block: clamp(4.5rem, 9vw, 7.5rem);
-  border-top: 1px solid var(--border-subtle);
+  position: relative;
+  padding-block: clamp(5rem, 10vw, 8.5rem);
+  border-top: 1px solid var(--border-hairline);
   scroll-margin-top: 72px;
+  overflow: hidden;
+}
+
+/* Ambient radial mist glow behind dark sections */
+.section-block::before {
+  content: '';
+  position: absolute;
+  top: -180px;
+  left: 50%;
+  width: min(960px, 120vw);
+  height: 360px;
+  transform: translateX(-50%);
+  background: radial-gradient(
+    ellipse at center,
+    rgba(242, 73, 124, 0.055) 0%,
+    rgba(92, 225, 230, 0.03) 42%,
+    transparent 74%
+  );
+  pointer-events: none;
+  z-index: 0;
+}
+
+.section-block > .container {
+  position: relative;
+  z-index: 1;
+}
+
+.section-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--rose-soft);
+  margin-bottom: 0.9rem;
+}
+
+.section-kicker__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background-color: var(--cyan);
+  box-shadow: 0 0 10px var(--cyan);
 }
 
 .section-title {
   font-family: var(--font-serif);
   font-size: var(--text-heading);
   font-weight: 600;
-  line-height: 1.25;
+  line-height: 1.24;
   letter-spacing: -0.02em;
-  color: var(--text-primary);
+  color: var(--chrome-white);
 }
 
 .section-intro {
   margin-top: 1rem;
-  max-width: 62ch;
+  max-width: 60ch;
   font-size: var(--text-body);
   color: var(--text-muted);
 }
@@ -132,6 +245,12 @@ select:focus-visible {
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
+  }
+
+  .reveal-stage {
+    opacity: 1;
+    filter: none;
+    transform: none;
   }
 
   *,

@@ -1,15 +1,13 @@
 import type { AnnualReport } from './types';
 import { report2026 } from './2026';
 
-export const ANNUAL_REPORTS: AnnualReport[] = [
-  report2026,
-];
+export const ANNUAL_REPORTS: AnnualReport[] = [report2026];
 
 export const FUTURE_YEAR_SLOTS = [
   {
     year: '2027',
-    status: '待书写',
-    note: '运行 npm run new-year 2027 即可生成下一年独立目录，延续这份跨年度的人机共行档案。',
+    status: '未曝光胶片 · 待装卷',
+    note: '等明年冬天，运行 npm run new-year 2027，就能在档案架上展开下一年的底片与书信。',
   },
 ];
 

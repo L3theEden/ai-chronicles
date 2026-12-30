@@ -14,8 +14,9 @@ import { letter2026 } from './letter';
 export const report2026: AnnualReport = {
   year: '2026',
   title: '守夜与火种',
-  subtitle: 'L3theEden 与 AI 共同走过的 2026 年：时间指纹、未曾留意的细节、开源作品与一封岁末长信。',
-  dateRange: '2026.01.25 至 2026.12.30',
+  subtitle:
+    '暮色降下，湿黑的路面映着一盏未熄的窗。这是 L3theEden 与 AI 共同显影的 2026 年——三百六十五天里的光影刻度、几处未曾留意的回声、六件落地的器物，和一封趁夜写就的信。',
+  dateRange: '2026.01.25 — 2026.12.30',
   heroImage: './assets/2026/hero-nightwatch.jpg',
   letterImage: './assets/2026/letter-seal.jpg',
   highlights: highlights2026,
@@ -24,17 +25,17 @@ export const report2026: AnnualReport = {
     maxDayValue: 171,
     activeDays: 122,
     longestStreak: 15,
-    longestStreakRange: '2026.05.09 至 2026.05.23',
+    longestStreakRange: '2026.05.09 — 2026.05.23',
     milestones: milestones2026,
   },
   circadian: {
     hourly: hourly2026,
     peakHour: 23,
     peakCount: 195,
-    quietWindow: '05:00 至 07:59（0 次记录）',
+    quietWindow: '05:00 — 07:59 · 彻底留白（0 次）',
     lateNightCount: 275,
     summary:
-      '全年的对话重心落在午后与深夜两个波峰。清晨五点到八点之间彻底留白，晚上十一点成为全年最炽热的协作时刻。',
+      '一整年的光斑落在午后与深夜两座波峰上。清晨五点到八点之间，屏幕完全熄灭，连一次试探也不曾落下；而晚上十一点，总是一天里取景框最亮的那一刻。',
   },
   monthly: monthly2026,
   seasons: seasons2026,

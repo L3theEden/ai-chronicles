@@ -4,67 +4,67 @@ export const works2026: WorkItem[] = [
   {
     title: 'PageSeed',
     period: '2026.12',
-    kind: '开源自动化工具',
+    kind: '表单与验证器',
     summary:
-      '以 Excel 驱动浏览器表单填写与验证的 CLI 引擎。在单工人、零重试的严苛测试门禁下迭代至 v1.3.0，实现了 160 项自动化用例全绿与可追溯运行台账。',
+      '由一张 Excel 表格出发，让浏览器自己走完填写、核对与留痕的 CLI 工具。在单工人、零重试的冷峻考场里迭代至 v1.3.0——160 项测试一次点亮，每一步都留得住诚实的脚印。',
     href: 'https://github.com/L3theEden/PageSeed',
   },
   {
     title: 'gemini-local-desk',
     period: '2026.12',
-    kind: '本地智能体桥接',
+    kind: '本地书桌桥接',
     summary:
-      '为普通网页对话赋予本地工作区与工具执行能力的桌面协作项目。12 月投入最密集的架构打磨与检查点恢复验证，让想法与本地文件系统真正打通。',
+      '替网页里的对话开一扇通往本地书桌的窗，让文字能亲手触碰到文件与终端。那是 12 月夜灯照得最久的地方，反复拆解中断、接续与记忆，只为把漂浮的念头稳稳接回硬盘。',
     href: 'https://github.com/L3theEden/gemini-local-desk',
   },
   {
     title: 'dev-workflow',
-    period: '2026.11 至 12',
-    kind: '中文开发 Skill 套件',
+    period: '2026.11 — 12',
+    kind: '开发手记与规矩',
     summary:
-      '将一整年人机协作踩过的坑沉淀成可复用的工作流规范，确立「流程轻量、细节完整」「删除测试」与「证据诚实」等工程契约。',
+      '把一年来与 AI 磕碰出的经验收成几册趁手的小工具，记下「流程要轻、细节要实」，也写下「删除测试」与「证据诚实」——不是束缚人的教条，而是夜航时彼此认得的灯塔。',
     href: 'https://github.com/L3theEden/dev-workflow',
   },
   {
     title: 'coderEdenBlog',
-    period: '2026.04 至 11',
-    kind: '个人技术与随笔志',
+    period: '2026.04 — 11',
+    kind: '随笔与技术注疏',
     summary:
-      '把并发锁、构建卡死、AI 捷径与深夜调试写进普罗米修斯、浮士德、西西弗斯与俄耳甫斯的隐喻里，为每一篇感性随笔配上一份冷静的技术注疏。',
+      '把并发锁、构建卡顿、AI 的捷径和深夜调试，悄悄放进普罗米修斯、浮士德、西西弗斯与俄耳甫斯的旧故事里。每一篇带着雾气的文字背后，都附着一页清醒冷静的注疏。',
     href: 'https://github.com/L3theEden/coderEdenBlog',
   },
   {
     title: 'SukiReader 与全本地收藏夹',
-    period: '2026.05 至 07',
-    kind: '跨平台个人应用',
+    period: '2026.05 — 07',
+    kind: '跨端个人器物',
     summary:
-      '横跨 Flutter 与 Kotlin Multiplatform 的两次跨端实践，覆盖 Android、iOS 与桌面端，坚持本地优先、数据可导入导出，为未来接入 AI 预留接口。',
+      '跨越 Flutter 与 Kotlin Multiplatform 的两次实践，落在手机与桌面之间。始终守着「本地优先」的底线——数据装在自己口袋里，进出自由，也为未来的智能留一扇轻掩的门。',
   },
   {
     title: 'Eden OS 与五只白龙桌宠',
-    period: '2026.10 至 12',
-    kind: '生活协议与桌面陪伴',
+    period: '2026.10 — 12',
+    kind: '日常协议与桌面陪伴',
     summary:
-      '一方面用结构化目录和协议让不同 AI 接力陪伴日常计划与复盘；另一方面亲手绘制并打包霜翎、栞栞、云绒等五只银发白龙，在写代码和阅读时静静守在一旁。',
+      '一半是秩序，用干净的目录与交接页让不同 AI 轮流照看计划与复盘；一半是温柔，亲手绘出霜翎（Frostquill）、霜翎团子、栞栞、云绒与小龙娘，在你伏案阅读时，替你守住屏幕那一角安静的雪。',
   },
 ];
 
 export const tools2026: ToolNode[] = [
-  { name: 'Codex', role: '主力深度工程与多智能体编排', tier: 'core' },
-  { name: 'Claude Code', role: '全年最早的终端搭档，贯穿春夏冬三季', tier: 'core' },
-  { name: 'Antigravity', role: '12 月加入的高维设计、规划与全链路协作', tier: 'core' },
-  { name: 'Cursor', role: '编辑器内交互与工作流试验场', tier: 'core' },
-  { name: 'Gemini Local Desk', role: '亲手打造的本地对话桥接实验', tier: 'core' },
-  { name: 'GitHub Copilot', role: '日常补全与轻量协作', tier: 'explored' },
-  { name: 'Kimi Code', role: '终端编码体验对比', tier: 'explored' },
-  { name: 'OpenCode', role: '开源终端 Agent 架构探索', tier: 'explored' },
-  { name: 'Ollama', role: '本地离线模型运行环境', tier: 'explored' },
-  { name: 'Cherry Studio', role: '多模型桌面客户端', tier: 'explored' },
-  { name: 'Lingma', role: 'IDE 辅助编码体验', tier: 'explored' },
-  { name: 'Qoder', role: '国产 Agent 编程工具探索', tier: 'explored' },
-  { name: 'Grok', role: '对话与信息检索对照', tier: 'explored' },
-  { name: 'Doubao', role: '中文日常交互体验', tier: 'explored' },
-  { name: 'MiniMax Agent', role: '早春主力模型之一与 Agent 尝试', tier: 'explored' },
+  { name: 'Codex', role: '深水区的主力搭档，与并行派出的子智能体一同开路', tier: 'core' },
+  { name: 'Claude Code', role: '这一年最早亮起的终端窗口，陪你走过春夏冬三季', tier: 'core' },
+  { name: 'Antigravity', role: '12 月入席，共担构思、视觉与长线规划', tier: 'core' },
+  { name: 'Cursor', role: '编辑器里的试音间，用来推演新的手感与流程', tier: 'core' },
+  { name: 'Gemini Local Desk', role: '亲手搭起的桥，让网页对话框接上本地书桌', tier: 'core' },
+  { name: 'GitHub Copilot', role: '行间的轻声补全与顺手照应', tier: 'explored' },
+  { name: 'Kimi Code', role: '另一扇终端窗口的对照体验', tier: 'explored' },
+  { name: 'OpenCode', role: '翻看开源终端智能体的内部构造', tier: 'explored' },
+  { name: 'Ollama', role: '断网也亮着的本地火塘', tier: 'explored' },
+  { name: 'Cherry Studio', role: '并排陈列不同模型的桌面窗台', tier: 'explored' },
+  { name: 'Lingma', role: '编辑器里的随手助力', tier: 'explored' },
+  { name: 'Qoder', role: '国产智能体编程的新试探', tier: 'explored' },
+  { name: 'Grok', role: '对照阅读与信息检索的另一束光', tier: 'explored' },
+  { name: 'Doubao', role: '中文日常聊天的随身对照', tier: 'explored' },
+  { name: 'MiniMax Agent', role: '早春常驻的火种之一与早期试验', tier: 'explored' },
 ];
 
 export const pantheon2026: PantheonMember[] = [

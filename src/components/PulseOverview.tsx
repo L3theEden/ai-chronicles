@@ -1,5 +1,7 @@
 import { useMemo, useState } from 'react';
 import type { AnnualReport } from '../years/types';
+import { soundscape } from '../lib/soundscape';
+import { useReveal } from '../hooks/useReveal';
 
 interface PulseOverviewProps {
   report: AnnualReport;
@@ -14,23 +16,32 @@ function dayIndexToDateStr(year: string, dayIndex: number): string {
 }
 
 function heatColor(val: number, maxVal: number): string {
-  if (val <= 0) return '#152030';
+  if (val <= 0) return 'rgba(212, 218, 230, 0.055)';
   const ratio = Math.log1p(val) / Math.log1p(maxVal);
-  if (ratio < 0.28) return '#3b2d2f';
-  if (ratio < 0.52) return '#7c3f2c';
-  if (ratio < 0.76) return '#ba542c';
-  return '#e86a33';
+  if (ratio < 0.28) return '#3a1d2d';
+  if (ratio < 0.52) return '#7b2848';
+  if (ratio < 0.76) return '#be3665';
+  return '#f2497c';
 }
 
+const FEATURED_MILESTONES = [
+  { idx: 24, label: '01.25 第一枚光斑' },
+  { idx: 130, label: '05.11 十五日沸点' },
+  { idx: 283, label: '10.11 Eden OS' },
+  { idx: 338, label: '12.05 年度沸点' },
+  { idx: 341, label: '12.08 五只白龙' },
+  { idx: 347, label: '12.14 凌晨孤帆' },
+];
+
 export function PulseOverview({ report }: PulseOverviewProps) {
-  const [chartMode, setChartMode] = useState<'hourly' | 'monthly'>('hourly');
-  const [selectedDayIdx, setSelectedDayIdx] = useState<number>(338); // 2026-12-05 peak day
-  const [hoveredHour, setHoveredHour] = useState<number | null>(null);
-  const [hoveredMonthIdx, setHoveredMonthIdx] = useState<number | null>(null);
+  const { ref, visible } = useReveal();
+  const [chartMode, setChartMode] = useState<'astrolabe' | 'monthly'>('astrolabe');
+  const [selectedDayIdx, setSelectedDayIdx] = useState<number>(338); // 2026-12-05
+  const [selectedHour, setSelectedHour] = useState<number>(report.circadian.peakHour);
+  const [hoveredMonthIdx, setHoveredMonthIdx] = useState<number>(11);
 
   const calendarCells = useMemo(() => {
     const yearNum = Number(report.year);
-    // Jan 1 weekday (0=Sun .. 6=Sat), shift so Mon=0 .. Sun=6
     const jan1Day = (new Date(Date.UTC(yearNum, 0, 1)).getUTCDay() + 6) % 7;
     const monthStarts: { col: number; label: string }[] = [];
     let lastMonth = -1;
@@ -61,42 +72,88 @@ export function PulseOverview({ report }: PulseOverviewProps) {
   }, [report.heatmap.days, report.heatmap.milestones, report.year]);
 
   const activeCell = calendarCells.cells[selectedDayIdx] ?? calendarCells.cells[0];
-
   const maxHour = Math.max(...report.circadian.hourly, 1);
   const maxMonth = Math.max(...report.monthly.map((m) => m.total), 1);
 
-  const activeHourIdx = hoveredHour ?? report.circadian.peakHour;
-  const activeHourVal = report.circadian.hourly[activeHourIdx] ?? 0;
+  const activeHourVal = report.circadian.hourly[selectedHour] ?? 0;
+  const activeMonthObj = report.monthly[hoveredMonthIdx] ?? report.monthly[11];
 
-  const activeMonthObj =
-    hoveredMonthIdx !== null ? report.monthly[hoveredMonthIdx] : report.monthly[11];
+  const handleSelectDay = (idx: number) => {
+    if (idx !== selectedDayIdx) {
+      soundscape.playApertureTick(idx);
+      setSelectedDayIdx(idx);
+    }
+  };
+
+  const handleSelectHour = (h: number) => {
+    if (h !== selectedHour) {
+      soundscape.playApertureTick(h);
+      setSelectedHour(h);
+    }
+  };
+
+  // Smooth SVG path for monthly total silhouette
+  const monthlyAreaPath = useMemo(() => {
+    const pts = report.monthly.map((m, idx) => {
+      const x = 60 + idx * 76;
+      const y = 204 - (m.total / maxMonth) * 162;
+      return { x, y };
+    });
+    if (pts.length === 0) return { line: '', area: '' };
+    let line = `M ${pts[0].x} ${pts[0].y}`;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const cx = (pts[i].x + pts[i + 1].x) / 2;
+      line += ` C ${cx} ${pts[i].y}, ${cx} ${pts[i + 1].y}, ${pts[i + 1].x} ${pts[i + 1].y}`;
+    }
+    const area = `${line} L ${pts[pts.length - 1].x} 204 L ${pts[0].x} 204 Z`;
+    return { line, area };
+  }, [report.monthly, maxMonth]);
 
   return (
     <section id="pulse" className="section-block">
-      <div className="container">
-        <h2 className="section-title">时间的指纹</h2>
+      <div ref={ref} className={`container reveal-stage ${visible ? 'reveal-stage--in' : ''}`}>
+        <div className="section-kicker">
+          <span className="section-kicker__dot" aria-hidden="true" />
+          <span>OPTICAL TELEMETRY · 光影刻度 {report.year}</span>
+        </div>
+        <h2 className="section-title">时间的显影刻度</h2>
         <p className="section-intro">
-          汇集 Codex、Claude Code 与 Antigravity 在 {report.year} 年留下的全部公开安全时间轨迹。每一次落键与运行，都在日历与钟面上留下了清晰的呼吸起伏。
+          Codex、Claude Code 与 Antigravity 在 {report.year} 年共同留下的三百六十五日明暗。每一次深夜落键，都在暗房底片上烙出了清晰的光斑。
         </p>
 
         <div className="metrics-strip">
           {report.highlights.map((item) => (
-            <div key={item.label} className="metric-cell">
-              <div className="metric-cell__value">{item.value}</div>
-              <div className="metric-cell__label">{item.label}</div>
-              <p className="metric-cell__note">{item.note}</p>
+            <div key={item.label} className="metric-card">
+              <div className="metric-card__value">{item.value}</div>
+              <div className="metric-card__label">{item.label}</div>
+              <p className="metric-card__note">{item.note}</p>
             </div>
           ))}
         </div>
 
-        {/* 365-Day Heatmap */}
-        <div className="visual-stage">
-          <div className="visual-stage__head">
-            <h3 className="visual-stage__title">{report.year} 全年 365 天活跃图谱</h3>
-            <div className="visual-stage__readout">
-              <strong>{activeCell.dateStr}</strong> · 互动强度 {activeCell.val} 次
+        {/* 365-Day Darkroom Contact Sheet */}
+        <div className="optical-panel">
+          <div className="optical-panel__head">
+            <h3 className="optical-panel__title">{report.year} 全年 365 日接触印相</h3>
+            <div className="optical-panel__readout">
+              <strong>{activeCell.dateStr}</strong> · 灯火明暗 {activeCell.val} 轮
               {activeCell.milestone ? ` · ${activeCell.milestone}` : ''}
             </div>
+          </div>
+
+          <div className="milestone-pills" aria-label="快速跳转年度节点">
+            {FEATURED_MILESTONES.map((m) => (
+              <button
+                key={m.idx}
+                type="button"
+                className={`milestone-pill ${
+                  selectedDayIdx === m.idx ? 'milestone-pill--active' : ''
+                }`}
+                onClick={() => handleSelectDay(m.idx)}
+              >
+                {m.label}
+              </button>
+            ))}
           </div>
 
           <div className="heatmap-scroll">
@@ -104,14 +161,14 @@ export function PulseOverview({ report }: PulseOverviewProps) {
               className="heatmap-svg"
               viewBox={`0 0 ${calendarCells.totalCols * 15 + 36} ${7 * 15 + 32}`}
               role="img"
-              aria-label={`${report.year} 年 365 天 AI 协作热力图`}
+              aria-label={`${report.year} 年 365 天日历热力图`}
             >
               {calendarCells.monthStarts.map((m) => (
                 <text
                   key={m.label}
                   x={32 + m.col * 15}
                   y={14}
-                  fill="#7f91a8"
+                  fill="#7c879c"
                   fontSize="11"
                   fontFamily="var(--font-sans)"
                 >
@@ -129,7 +186,7 @@ export function PulseOverview({ report }: PulseOverviewProps) {
                   key={w.text}
                   x={4}
                   y={32 + w.row * 15}
-                  fill="#7f91a8"
+                  fill="#7c879c"
                   fontSize="11"
                   fontFamily="var(--font-sans)"
                 >
@@ -142,27 +199,26 @@ export function PulseOverview({ report }: PulseOverviewProps) {
                 const x = 32 + cell.col * 15;
                 const y = 22 + cell.row * 15;
                 return (
-                  <g key={cell.dateStr}>
-                    <rect
-                      x={x}
-                      y={y}
-                      width={12}
-                      height={12}
-                      rx={2}
-                      fill={heatColor(cell.val, report.heatmap.maxDayValue)}
-                      stroke={
-                        isSelected
-                          ? '#eef2f6'
-                          : cell.milestone
-                            ? 'rgba(240, 136, 87, 0.7)'
-                            : 'transparent'
-                      }
-                      strokeWidth={isSelected ? 1.5 : 1}
-                      style={{ cursor: 'pointer' }}
-                      onMouseEnter={() => setSelectedDayIdx(cell.idx)}
-                      onClick={() => setSelectedDayIdx(cell.idx)}
-                    />
-                  </g>
+                  <rect
+                    key={cell.dateStr}
+                    x={x}
+                    y={y}
+                    width={12}
+                    height={12}
+                    rx={2.5}
+                    fill={heatColor(cell.val, report.heatmap.maxDayValue)}
+                    stroke={
+                      isSelected
+                        ? '#5ce1e6'
+                        : cell.milestone
+                          ? 'rgba(255, 133, 173, 0.72)'
+                          : 'transparent'
+                    }
+                    strokeWidth={isSelected ? 1.6 : 1}
+                    style={{ cursor: 'pointer' }}
+                    onMouseEnter={() => setSelectedDayIdx(cell.idx)}
+                    onClick={() => handleSelectDay(cell.idx)}
+                  />
                 );
               })}
             </svg>
@@ -170,47 +226,47 @@ export function PulseOverview({ report }: PulseOverviewProps) {
 
           <div className="heatmap-legend">
             <span>
-              移至或点选任意方格查看当日记录；带浅橙描边的日期标记了年度节点（最长连续 {report.heatmap.longestStreak} 天，{report.heatmap.longestStreakRange}）。
+              移过任意光格查看当日灯火；带玫红细框的是年度节点（最长连拍 {report.heatmap.longestStreak} 天，{report.heatmap.longestStreakRange}）。
             </span>
             <span className="heatmap-scale" aria-hidden="true">
-              <span>静默</span>
-              <span className="heatmap-swatch" style={{ backgroundColor: '#152030' }} />
-              <span className="heatmap-swatch" style={{ backgroundColor: '#3b2d2f' }} />
-              <span className="heatmap-swatch" style={{ backgroundColor: '#7c3f2c' }} />
-              <span className="heatmap-swatch" style={{ backgroundColor: '#ba542c' }} />
-              <span className="heatmap-swatch" style={{ backgroundColor: '#e86a33' }} />
-              <span>炽热</span>
+              <span>熄灯</span>
+              <span className="heatmap-swatch" style={{ backgroundColor: 'rgba(212, 218, 230, 0.08)' }} />
+              <span className="heatmap-swatch" style={{ backgroundColor: '#3a1d2d' }} />
+              <span className="heatmap-swatch" style={{ backgroundColor: '#7b2848' }} />
+              <span className="heatmap-swatch" style={{ backgroundColor: '#be3665' }} />
+              <span className="heatmap-swatch" style={{ backgroundColor: '#f2497c' }} />
+              <span>炽亮</span>
             </span>
           </div>
         </div>
 
-        {/* 24-Hour Circadian vs 12-Month Curve */}
-        <div className="chart-panel">
-          <div className="visual-stage__head">
+        {/* Interactive Optical 24-Hour Astrolabe Dial vs Monthly Wave */}
+        <div className="optical-panel">
+          <div className="optical-panel__head">
             <div>
-              <h3 className="visual-stage__title">
-                {chartMode === 'hourly' ? '二十四小时生物钟分布' : '十二个月起伏曲线'}
+              <h3 className="optical-panel__title">
+                {chartMode === 'astrolabe' ? '二十四小时光学星盘' : '十二个月流光曲线'}
               </h3>
-              <div className="visual-stage__readout" style={{ marginTop: '0.35rem' }}>
-                {chartMode === 'hourly' ? (
+              <div className="optical-panel__readout" style={{ marginTop: '0.35rem' }}>
+                {chartMode === 'astrolabe' ? (
                   <>
-                    <strong>{String(activeHourIdx).padStart(2, '0')}:00</strong> 时段累计{' '}
-                    <strong>{activeHourVal}</strong> 次交互
-                    {activeHourIdx >= 5 && activeHourIdx <= 7
-                      ? ' · 清晨留白区间，全年零打扰'
-                      : activeHourIdx === 23
-                        ? ' · 全年最炽热的守夜峰值'
-                        : activeHourIdx <= 4
-                          ? ' · 午夜守夜时段'
+                    <strong>{String(selectedHour).padStart(2, '0')}:00</strong> · 累计{' '}
+                    <strong>{activeHourVal}</strong> 轮对话
+                    {selectedHour >= 5 && selectedHour <= 7
+                      ? ' · 破晓前彻底留白'
+                      : selectedHour === 23
+                        ? ' · 全年取景框最亮的时刻'
+                        : selectedHour <= 4
+                          ? ' · 零点后的深夜守夜'
                           : ''}
                   </>
                 ) : (
                   <>
-                    <strong>{activeMonthObj.month}</strong> 共计{' '}
-                    <strong>{activeMonthObj.total}</strong> 次（Codex {activeMonthObj.codex}，Claude Code{' '}
+                    <strong>{activeMonthObj.month}</strong> · 共{' '}
+                    <strong>{activeMonthObj.total}</strong> 轮（Codex {activeMonthObj.codex} · Claude Code{' '}
                     {activeMonthObj.claude}
                     {activeMonthObj.antigravity > 0
-                      ? `，Antigravity ${activeMonthObj.antigravity}`
+                      ? ` · Antigravity ${activeMonthObj.antigravity}`
                       : ''}
                     ）
                   </>
@@ -218,17 +274,20 @@ export function PulseOverview({ report }: PulseOverviewProps) {
               </div>
             </div>
 
-            <div className="segmented-rail" role="tablist" aria-label="图表视图切换">
+            <div className="segmented-rail" role="tablist" aria-label="光影节律视图切换">
               <button
                 type="button"
                 role="tab"
-                aria-selected={chartMode === 'hourly'}
+                aria-selected={chartMode === 'astrolabe'}
                 className={`segmented-rail__tab ${
-                  chartMode === 'hourly' ? 'segmented-rail__tab--active' : ''
+                  chartMode === 'astrolabe' ? 'segmented-rail__tab--active' : ''
                 }`}
-                onClick={() => setChartMode('hourly')}
+                onClick={() => {
+                  soundscape.playApertureTick(1);
+                  setChartMode('astrolabe');
+                }}
               >
-                按小时节律
+                光学星盘 (24h)
               </button>
               <button
                 type="button"
@@ -237,185 +296,285 @@ export function PulseOverview({ report }: PulseOverviewProps) {
                 className={`segmented-rail__tab ${
                   chartMode === 'monthly' ? 'segmented-rail__tab--active' : ''
                 }`}
-                onClick={() => setChartMode('monthly')}
+                onClick={() => {
+                  soundscape.playApertureTick(4);
+                  setChartMode('monthly');
+                }}
               >
-                按月份起伏
+                十二月流光
               </button>
             </div>
           </div>
 
-          {chartMode === 'hourly' ? (
-            <svg
-              className="chart-svg"
-              viewBox="0 0 960 250"
-              role="img"
-              aria-label="2026年24小时交互分布柱状图"
-            >
-              {/* Quiet dawn highlight band (05:00 - 07:59) */}
-              <rect
-                x={32 + 5 * 38}
-                y={16}
-                width={3 * 38 - 6}
-                height={186}
-                fill="rgba(154, 168, 188, 0.06)"
-                rx={4}
-              />
-              <text
-                x={32 + 6.5 * 38 - 3}
-                y={36}
-                textAnchor="middle"
-                fill="#7f91a8"
-                fontSize="11"
-                fontFamily="var(--font-sans)"
+          {chartMode === 'astrolabe' ? (
+            <div className="astrolabe-grid">
+              <svg
+                className="astrolabe-svg"
+                viewBox="0 0 360 360"
+                role="img"
+                aria-label="2026年24小时圆形光学星盘"
               >
-                05:00 至 07:59 · 零记录
-              </text>
+                <defs>
+                  <radialGradient id="astrolabeGlow" cx="50%" cy="50%" r="50%">
+                    <stop offset="0%" stopColor="rgba(242,73,124,0.20)" />
+                    <stop offset="65%" stopColor="rgba(92,225,230,0.05)" />
+                    <stop offset="100%" stopColor="rgba(8,10,14,0)" />
+                  </radialGradient>
+                </defs>
 
-              <line x1={24} y1={202} x2={944} y2={202} stroke="#1f2d40" strokeWidth={1} />
+                <circle cx="180" cy="180" r="158" fill="url(#astrolabeGlow)" />
+                {/* Concentric Leica reticle rings */}
+                <circle cx="180" cy="180" r="144" fill="none" stroke="rgba(212,218,230,0.12)" strokeWidth="1" />
+                <circle cx="180" cy="180" r="110" fill="none" stroke="rgba(212,218,230,0.08)" strokeDasharray="3 5" strokeWidth="1" />
+                <circle cx="180" cy="180" r="66" fill="rgba(8,10,14,0.75)" stroke="rgba(242,73,124,0.38)" strokeWidth="1" />
 
-              {report.circadian.hourly.map((val, hour) => {
-                const barH = Math.max(val > 0 ? 4 : 0, (val / maxHour) * 168);
-                const x = 32 + hour * 38;
-                const y = 202 - barH;
-                const isPeak = hour === report.circadian.peakHour;
-                const isLate = hour <= 4 || hour >= 22;
-                const isActive = activeHourIdx === hour;
-                const fill = isPeak || isActive
-                  ? '#e86a33'
-                  : isLate
-                    ? '#a6502d'
-                    : '#445973';
-
-                return (
-                  <g
-                    key={hour}
-                    style={{ cursor: 'pointer' }}
-                    onMouseEnter={() => setHoveredHour(hour)}
-                    onClick={() => setHoveredHour(hour)}
-                  >
-                    <rect
-                      x={x - 3}
-                      y={16}
-                      width={34}
-                      height={196}
-                      fill="transparent"
+                {/* 05:00 - 07:59 Quiet dawn arc */}
+                {(() => {
+                  const startAng = ((5 / 24) * 360 - 90) * (Math.PI / 180);
+                  const endAng = ((8 / 24) * 360 - 90) * (Math.PI / 180);
+                  const r = 144;
+                  const x1 = 180 + Math.cos(startAng) * r;
+                  const y1 = 180 + Math.sin(startAng) * r;
+                  const x2 = 180 + Math.cos(endAng) * r;
+                  const y2 = 180 + Math.sin(endAng) * r;
+                  return (
+                    <path
+                      d={`M ${x1} ${y1} A ${r} ${r} 0 0 1 ${x2} ${y2}`}
+                      fill="none"
+                      stroke="#5ce1e6"
+                      strokeWidth="2.5"
+                      strokeOpacity="0.6"
                     />
-                    <rect
-                      x={x}
-                      y={y}
-                      width={26}
-                      height={barH}
-                      rx={3}
-                      fill={fill}
-                    />
-                    {hour % 2 === 0 || hour === 23 ? (
+                  );
+                })()}
+
+                {/* 24 radial rays */}
+                {report.circadian.hourly.map((val, hour) => {
+                  const angleDeg = (hour / 24) * 360 - 90;
+                  const rad = (angleDeg * Math.PI) / 180;
+                  const innerR = 72;
+                  const len = val > 0 ? 12 + (val / maxHour) * 66 : 5;
+                  const outerR = innerR + len;
+                  const x1 = 180 + Math.cos(rad) * innerR;
+                  const y1 = 180 + Math.sin(rad) * innerR;
+                  const x2 = 180 + Math.cos(rad) * outerR;
+                  const y2 = 180 + Math.sin(rad) * outerR;
+                  const hitX = 180 + Math.cos(rad) * 145;
+                  const hitY = 180 + Math.sin(rad) * 145;
+                  const labelX = 180 + Math.cos(rad) * 160;
+                  const labelY = 180 + Math.sin(rad) * 160;
+
+                  const isSelected = selectedHour === hour;
+                  const isPeak = hour === report.circadian.peakHour;
+                  const isQuiet = hour >= 5 && hour <= 7;
+                  const isNight = hour <= 4 || hour >= 22;
+
+                  const stroke = isSelected
+                    ? '#5ce1e6'
+                    : isPeak
+                      ? '#f2497c'
+                      : isQuiet
+                        ? 'rgba(92,225,230,0.3)'
+                        : isNight
+                          ? '#d63f71'
+                          : 'rgba(212,218,230,0.45)';
+
+                  return (
+                    <g
+                      key={hour}
+                      style={{ cursor: 'pointer' }}
+                      onMouseEnter={() => handleSelectHour(hour)}
+                      onClick={() => handleSelectHour(hour)}
+                    >
+                      {/* Invisible wider hit line */}
+                      <line
+                        x1={x1}
+                        y1={y1}
+                        x2={hitX}
+                        y2={hitY}
+                        stroke="transparent"
+                        strokeWidth={14}
+                      />
+                      <line
+                        x1={x1}
+                        y1={y1}
+                        x2={x2}
+                        y2={y2}
+                        stroke={stroke}
+                        strokeWidth={isSelected || isPeak ? 5.5 : 3.5}
+                        strokeLinecap="round"
+                      />
+                      {hour % 3 === 0 ? (
+                        <text
+                          x={labelX}
+                          y={labelY + 4}
+                          textAnchor="middle"
+                          fill={isSelected ? '#5ce1e6' : '#8590a5'}
+                          fontSize="11"
+                          fontFamily="var(--font-mono)"
+                        >
+                          {String(hour).padStart(2, '0')}
+                        </text>
+                      ) : null}
+                    </g>
+                  );
+                })}
+
+                {/* Center Reticle Readout */}
+                <text
+                  x="180"
+                  y="174"
+                  textAnchor="middle"
+                  fill="#f4f6fa"
+                  fontSize="26"
+                  fontWeight="600"
+                  fontFamily="var(--font-display)"
+                >
+                  {String(selectedHour).padStart(2, '0')}:00
+                </text>
+                <text
+                  x="180"
+                  y="198"
+                  textAnchor="middle"
+                  fill="#ff85ad"
+                  fontSize="12"
+                  fontFamily="var(--font-mono)"
+                >
+                  {activeHourVal} TURNS
+                </text>
+              </svg>
+
+              <div className="astrolabe-info">
+                <p style={{ color: 'var(--mist-silver)', maxWidth: '50ch' }}>
+                  {report.circadian.summary}
+                </p>
+                <p style={{ color: 'var(--text-muted)', fontSize: 'var(--text-sm)' }}>
+                  移动指针拨动星盘刻度，可以听见细微的光圈定位声，并查看每一个小时留下的灯火数量。青色弧段标出了清晨五点到八点的绝对静默带。
+                </p>
+
+                <div className="astrolabe-stat-row">
+                  <div>
+                    <div className="astrolabe-stat__num astrolabe-stat__num--rose tabular">
+                      23:00
+                    </div>
+                    <div className="astrolabe-stat__cap">全年最亮峰值（195 轮）</div>
+                  </div>
+                  <div>
+                    <div className="astrolabe-stat__num astrolabe-stat__num--cyan tabular">
+                      0 次
+                    </div>
+                    <div className="astrolabe-stat__cap">05:00 — 07:59 清晨留白</div>
+                  </div>
+                  <div>
+                    <div className="astrolabe-stat__num tabular">275</div>
+                    <div className="astrolabe-stat__cap">零点至四点深夜守夜</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div>
+              <svg
+                className="chart-svg"
+                viewBox="0 0 960 250"
+                role="img"
+                aria-label="2026年12个月流光曲线图"
+              >
+                <defs>
+                  <linearGradient id="monthWaveFill" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="rgba(242,73,124,0.34)" />
+                    <stop offset="70%" stopColor="rgba(92,225,230,0.08)" />
+                    <stop offset="100%" stopColor="rgba(8,10,14,0)" />
+                  </linearGradient>
+                  <linearGradient id="monthWaveStroke" x1="0" y1="0" x2="1" y2="0">
+                    <stop offset="0%" stopColor="#5ce1e6" />
+                    <stop offset="48%" stopColor="#f2497c" />
+                    <stop offset="100%" stopColor="#ff85ad" />
+                  </linearGradient>
+                </defs>
+
+                <line x1="28" y1="204" x2="932" y2="204" stroke="rgba(212,218,230,0.12)" strokeWidth="1" />
+                <path d={monthlyAreaPath.area} fill="url(#monthWaveFill)" />
+                <path
+                  d={monthlyAreaPath.line}
+                  fill="none"
+                  stroke="url(#monthWaveStroke)"
+                  strokeWidth="2.5"
+                />
+
+                {report.monthly.map((m, idx) => {
+                  const x = 60 + idx * 76;
+                  const y = 204 - (m.total / maxMonth) * 162;
+                  const isActive = hoveredMonthIdx === idx;
+                  return (
+                    <g
+                      key={m.month}
+                      style={{ cursor: 'pointer' }}
+                      onMouseEnter={() => {
+                        if (hoveredMonthIdx !== idx) {
+                          soundscape.playApertureTick(idx);
+                          setHoveredMonthIdx(idx);
+                        }
+                      }}
+                      onClick={() => {
+                        soundscape.playApertureTick(idx);
+                        setHoveredMonthIdx(idx);
+                      }}
+                    >
+                      <rect x={x - 28} y="16" width="56" height="214" fill="transparent" />
+                      {isActive ? (
+                        <line
+                          x1={x}
+                          y1={y}
+                          x2={x}
+                          y2="204"
+                          stroke="rgba(92,225,230,0.45)"
+                          strokeDasharray="3 4"
+                        />
+                      ) : null}
+                      <circle
+                        cx={x}
+                        cy={y}
+                        r={isActive ? 6 : 3.5}
+                        fill={isActive ? '#5ce1e6' : '#f2497c'}
+                        stroke="#080a0e"
+                        strokeWidth="2"
+                      />
                       <text
-                        x={x + 13}
-                        y={226}
+                        x={x}
+                        y={Math.max(20, y - 12)}
                         textAnchor="middle"
-                        fill={isActive ? '#eef2f6' : '#7f91a8'}
+                        fill={isActive ? '#f4f6fa' : '#929cae'}
                         fontSize="11"
+                        fontFamily="var(--font-mono)"
+                      >
+                        {m.total}
+                      </text>
+                      <text
+                        x={x}
+                        y="228"
+                        textAnchor="middle"
+                        fill={isActive ? '#5ce1e6' : '#7c879c'}
+                        fontSize="12"
                         fontFamily="var(--font-sans)"
                       >
-                        {String(hour).padStart(2, '0')}
+                        {m.label}
                       </text>
-                    ) : null}
-                  </g>
-                );
-              })}
-            </svg>
-          ) : (
-            <svg
-              className="chart-svg"
-              viewBox="0 0 960 250"
-              role="img"
-              aria-label="2026年12个月交互起伏图"
-            >
-              <line x1={24} y1={202} x2={944} y2={202} stroke="#1f2d40" strokeWidth={1} />
+                    </g>
+                  );
+                })}
+              </svg>
 
-              {report.monthly.map((m, idx) => {
-                const totalH = Math.max(m.total > 0 ? 5 : 0, (m.total / maxMonth) * 168);
-                const codexH = (m.codex / maxMonth) * 168;
-                const claudeH = (m.claude / maxMonth) * 168;
-                const agyH = (m.antigravity / maxMonth) * 168;
-                const x = 44 + idx * 75;
-                const isActive = (hoveredMonthIdx ?? 11) === idx;
-
-                return (
-                  <g
-                    key={m.month}
-                    style={{ cursor: 'pointer' }}
-                    onMouseEnter={() => setHoveredMonthIdx(idx)}
-                    onClick={() => setHoveredMonthIdx(idx)}
-                  >
-                    <rect x={x - 10} y={14} width={66} height={200} fill="transparent" />
-                    {/* Codex bottom */}
-                    <rect
-                      x={x}
-                      y={202 - codexH}
-                      width={42}
-                      height={codexH}
-                      rx={2}
-                      fill={isActive ? '#e86a33' : '#b8532a'}
-                    />
-                    {/* Claude middle */}
-                    <rect
-                      x={x}
-                      y={202 - codexH - claudeH}
-                      width={42}
-                      height={claudeH}
-                      rx={2}
-                      fill={isActive ? '#8ba7c7' : '#536c8a'}
-                    />
-                    {/* Antigravity top */}
-                    {agyH > 0 ? (
-                      <rect
-                        x={x}
-                        y={202 - codexH - claudeH - agyH}
-                        width={42}
-                        height={Math.max(agyH, 4)}
-                        rx={2}
-                        fill="#eef2f6"
-                      />
-                    ) : null}
-                    <text
-                      x={x + 21}
-                      y={Math.max(18, 202 - totalH - 8)}
-                      textAnchor="middle"
-                      fill={isActive ? '#eef2f6' : '#9aa8bc'}
-                      fontSize="11"
-                      fontFamily="var(--font-sans)"
-                    >
-                      {m.total}
-                    </text>
-                    <text
-                      x={x + 21}
-                      y={226}
-                      textAnchor="middle"
-                      fill={isActive ? '#eef2f6' : '#7f91a8'}
-                      fontSize="12"
-                      fontFamily="var(--font-sans)"
-                    >
-                      {m.label}
-                    </text>
-                  </g>
-                );
-              })}
-            </svg>
+              <div className="heatmap-legend">
+                <span>
+                  5 月（674）与 12 月（801）是全年两座最明亮的峰峦，中间的 8 月（11）则是走出屏幕的一段长呼吸。
+                </span>
+                <span className="mono" style={{ fontSize: 'var(--text-xs)' }}>
+                  PEAK MAY 674 · REST AUG 11 · CRESCENDO DEC 801
+                </span>
+              </div>
+            </div>
           )}
-
-          <div className="chart-note-row">
-            <span>
-              {chartMode === 'hourly'
-                ? report.circadian.summary
-                : '5 月（674）与 12 月（801）构成了全年的双峰，中间的 8 月（11）是走出屏幕的盛夏呼吸。'}
-            </span>
-            <span className="tabular">
-              {chartMode === 'hourly'
-                ? `午夜至凌晨四点累计 ${report.circadian.lateNightCount} 轮`
-                : '橙色：Codex · 钢蓝：Claude Code · 银白：Antigravity'}
-            </span>
-          </div>
         </div>
       </div>
     </section>
