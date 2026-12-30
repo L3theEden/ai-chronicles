@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import type { AnnualReport } from '../years/types';
 import { FUTURE_YEAR_SLOTS } from '../years/registry';
 import { useReveal } from '../hooks/useReveal';
@@ -9,7 +10,11 @@ interface ArchiveShelfProps {
   onSelectYear: (year: string) => void;
 }
 
-export function ArchiveShelf({ reports, activeYear, onSelectYear }: ArchiveShelfProps) {
+export const ArchiveShelf = memo(function ArchiveShelf({
+  reports,
+  activeYear,
+  onSelectYear,
+}: ArchiveShelfProps) {
   const { ref, visible } = useReveal();
 
   return (
@@ -31,7 +36,9 @@ export function ArchiveShelf({ reports, activeYear, onSelectYear }: ArchiveShelf
               <div key={r.year} className="archive-vault" data-tilt="4">
                 <span className="archive-vault__glare" aria-hidden="true" />
                 <div className="archive-vault__code">
-                  <span>REEL {r.year} · {isActive ? 'NOW VIEWING' : 'ARCHIVED'}</span>
+                  <span>
+                    REEL {r.year} · {isActive ? 'NOW VIEWING' : 'ARCHIVED'}
+                  </span>
                   <span className="archive-vault__iso">ISO 3200</span>
                 </div>
                 <div className="archive-vault__year">{r.year}</div>
@@ -61,7 +68,7 @@ export function ArchiveShelf({ reports, activeYear, onSelectYear }: ArchiveShelf
           })}
 
           {FUTURE_YEAR_SLOTS.map((slot) => (
-            <div key={slot.year} className="archive-vault archive-vault--future" data-spot>
+            <div key={slot.year} className="archive-vault archive-vault--future">
               <div className="archive-vault__code">
                 <span>REEL {slot.year} · UNEXPOSED</span>
                 <span className="archive-vault__iso">SEALED</span>
@@ -75,4 +82,4 @@ export function ArchiveShelf({ reports, activeYear, onSelectYear }: ArchiveShelf
       </div>
     </section>
   );
-}
+});

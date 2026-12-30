@@ -1,11 +1,16 @@
-import { useState } from 'react';
+import { memo, useState } from 'react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type { DiscoveryItem } from '../years/types';
 import { soundscape } from '../lib/soundscape';
 import { useReveal } from '../hooks/useReveal';
 import { useCountUpText } from '../lib/motion';
 
+interface UnnoticedDetailsProps {
+  discoveries: DiscoveryItem[];
+}
+
 function DevelopingValue({ text }: { text: string }) {
-  const out = useCountUpText(text, true, 1100);
+  const out = useCountUpText(text, true, 1050);
   return (
     <span className="discovery-detail__value" aria-label={text}>
       {out}
@@ -13,16 +18,23 @@ function DevelopingValue({ text }: { text: string }) {
   );
 }
 
-interface UnnoticedDetailsProps {
-  discoveries: DiscoveryItem[];
-}
-
-export function UnnoticedDetails({ discoveries }: UnnoticedDetailsProps) {
+export const UnnoticedDetails = memo(function UnnoticedDetails({
+  discoveries,
+}: UnnoticedDetailsProps) {
   const { ref, visible } = useReveal();
   const [activeId, setActiveId] = useState(discoveries[0]?.id ?? '');
-  const current = discoveries.find((d) => d.id === activeId) ?? discoveries[0];
+  const currentIdx = Math.max(0, discoveries.findIndex((d) => d.id === activeId));
+  const current = discoveries[currentIdx] ?? discoveries[0];
 
   if (!current) return null;
+
+  const selectIdx = (idx: number) => {
+    const wrapped = (idx + discoveries.length) % discoveries.length;
+    const next = discoveries[wrapped];
+    if (!next || next.id === current.id) return;
+    soundscape.playApertureTick(wrapped + 3);
+    setActiveId(next.id);
+  };
 
   return (
     <section id="discoveries" className="section-block">
@@ -42,12 +54,15 @@ export function UnnoticedDetails({ discoveries }: UnnoticedDetailsProps) {
             role="tablist"
             aria-label="六枚年度底片列表"
             onKeyDown={(e) => {
-              const idx = discoveries.findIndex((d) => d.id === current.id);
-              const next = e.key === 'ArrowDown' ? idx + 1 : e.key === 'ArrowUp' ? idx - 1 : idx;
-              if (next !== idx && discoveries[next]) {
+              const next =
+                e.key === 'ArrowDown'
+                  ? currentIdx + 1
+                  : e.key === 'ArrowUp'
+                    ? currentIdx - 1
+                    : currentIdx;
+              if (next !== currentIdx && discoveries[next]) {
                 e.preventDefault();
-                soundscape.playApertureTick(next + 3);
-                setActiveId(discoveries[next].id);
+                selectIdx(next);
                 (e.currentTarget.children[next] as HTMLElement | undefined)?.focus();
               }
             }}
@@ -60,13 +75,8 @@ export function UnnoticedDetails({ discoveries }: UnnoticedDetailsProps) {
                   type="button"
                   role="tab"
                   aria-selected={selected}
-                  className={`discovery-trigger ${
-                    selected ? 'discovery-trigger--active' : ''
-                  }`}
-                  onClick={() => {
-                    soundscape.playApertureTick(idx + 3);
-                    setActiveId(item.id);
-                  }}
+                  className={`discovery-trigger ${selected ? 'discovery-trigger--active' : ''}`}
+                  onClick={() => selectIdx(idx)}
                 >
                   <span className="discovery-trigger__left">
                     <span className="discovery-trigger__idx">
@@ -81,14 +91,41 @@ export function UnnoticedDetails({ discoveries }: UnnoticedDetailsProps) {
           </div>
 
           <article key={current.id} className="discovery-detail" role="tabpanel" data-tilt="3">
+            <span className="discovery-detail__wash" aria-hidden="true" />
             <span className="discovery-detail__ghost" aria-hidden="true">
-              {String(discoveries.findIndex((d) => d.id === current.id) + 1).padStart(2, '0')}
+              {String(currentIdx + 1).padStart(2, '0')}
             </span>
             <span className="discovery-detail__glare" aria-hidden="true" />
-            <div className="discovery-detail__stat">
-              <DevelopingValue text={current.metricValue} />
-              <span className="discovery-detail__label">{current.metricLabel}</span>
+
+            <div className="discovery-detail__head">
+              <div className="discovery-detail__stat">
+                <DevelopingValue text={current.metricValue} />
+                <span className="discovery-detail__label">{current.metricLabel}</span>
+              </div>
+
+              <div className="discovery-detail__stepper" aria-label="切换底片">
+                <span className="mono">
+                  {String(currentIdx + 1).padStart(2, '0')} / {String(discoveries.length).padStart(2, '0')}
+                </span>
+                <button
+                  type="button"
+                  className="micro-step-btn"
+                  onClick={() => selectIdx(currentIdx - 1)}
+                  aria-label="上一枚底片"
+                >
+                  <ChevronLeft size={14} aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  className="micro-step-btn"
+                  onClick={() => selectIdx(currentIdx + 1)}
+                  aria-label="下一枚底片"
+                >
+                  <ChevronRight size={14} aria-hidden="true" />
+                </button>
+              </div>
             </div>
+
             <h3 className="discovery-detail__headline">{current.headline}</h3>
             <p className="discovery-detail__body">{current.observation}</p>
             <p className="discovery-detail__evidence">{current.evidence}</p>
@@ -97,4 +134,4 @@ export function UnnoticedDetails({ discoveries }: UnnoticedDetailsProps) {
       </div>
     </section>
   );
-}
+});

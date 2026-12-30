@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { memo, useState } from 'react';
 import type { SeasonChapter } from '../years/types';
 import { soundscape } from '../lib/soundscape';
 import { useReveal } from '../hooks/useReveal';
@@ -7,12 +7,29 @@ interface FourSeasonsArcProps {
   seasons: SeasonChapter[];
 }
 
-export function FourSeasonsArc({ seasons }: FourSeasonsArcProps) {
+const FOCAL_STAMPS: Record<string, string> = {
+  spring: '35MM · 试探焦距',
+  summer: '50MM · F/1.4 全开',
+  autumn: '90MM · 留白远望',
+  winter: '28MM · 收拢全局',
+};
+
+export const FourSeasonsArc = memo(function FourSeasonsArc({ seasons }: FourSeasonsArcProps) {
   const { ref, visible } = useReveal();
   const [activeId, setActiveId] = useState(seasons[0]?.id ?? 'spring');
-  const current = seasons.find((s) => s.id === activeId) ?? seasons[0];
+  const [dir, setDir] = useState<1 | -1>(1);
+  const currentIdx = Math.max(0, seasons.findIndex((s) => s.id === activeId));
+  const current = seasons[currentIdx] ?? seasons[0];
 
   if (!current) return null;
+
+  const switchTo = (nextIdx: number) => {
+    const target = seasons[nextIdx];
+    if (!target || target.id === current.id) return;
+    setDir(nextIdx > currentIdx ? 1 : -1);
+    soundscape.playApertureTick(nextIdx * 2);
+    setActiveId(target.id);
+  };
 
   return (
     <section id="seasons" className="section-block">
@@ -31,14 +48,15 @@ export function FourSeasonsArc({ seasons }: FourSeasonsArcProps) {
             className="segmented-rail segmented-rail--slider"
             role="tablist"
             aria-label="2026 四季章节"
-            style={{ ['--n' as string]: seasons.length, ['--k' as string]: seasons.findIndex((s) => s.id === current.id) }}
+            style={{ ['--n' as string]: seasons.length, ['--k' as string]: currentIdx }}
             onKeyDown={(e) => {
-              const idx = seasons.findIndex((s) => s.id === current.id);
-              const next = e.key === 'ArrowRight' ? idx + 1 : e.key === 'ArrowLeft' ? idx - 1 : idx;
-              if (next !== idx && seasons[next]) {
-                soundscape.playApertureTick(next * 2);
-                setActiveId(seasons[next].id);
-              }
+              const next =
+                e.key === 'ArrowRight'
+                  ? currentIdx + 1
+                  : e.key === 'ArrowLeft'
+                    ? currentIdx - 1
+                    : currentIdx;
+              if (next !== currentIdx && seasons[next]) switchTo(next);
             }}
           >
             <span className="segmented-rail__thumb" aria-hidden="true" />
@@ -50,13 +68,8 @@ export function FourSeasonsArc({ seasons }: FourSeasonsArcProps) {
                   type="button"
                   role="tab"
                   aria-selected={selected}
-                  className={`segmented-rail__tab ${
-                    selected ? 'segmented-rail__tab--active' : ''
-                  }`}
-                  onClick={() => {
-                    soundscape.playApertureTick(idx * 2);
-                    setActiveId(season.id);
-                  }}
+                  className={`segmented-rail__tab ${selected ? 'segmented-rail__tab--active' : ''}`}
+                  onClick={() => switchTo(idx)}
                 >
                   {season.seasonLabel}
                 </button>
@@ -65,13 +78,23 @@ export function FourSeasonsArc({ seasons }: FourSeasonsArcProps) {
           </div>
         </div>
 
-        <div key={current.id} className={`season-spread season-spread--${current.id}`} role="tabpanel" data-spot>
+        <div
+          key={current.id}
+          className={`season-spread season-spread--${current.id}`}
+          style={{ ['--dir' as string]: dir }}
+          role="tabpanel"
+        >
           <div className="season-spread__accent" aria-hidden="true" />
           <div className="season-spread__glyph" aria-hidden="true">
             {current.seasonLabel.charAt(0)}
           </div>
           <div className="season-spread__text">
-            <div className="season-spread__period">{current.period}</div>
+            <div className="season-spread__topmeta">
+              <span className="season-spread__period">{current.period}</span>
+              <span className="season-spread__focal mono">
+                {FOCAL_STAMPS[current.id] ?? '50MM'}
+              </span>
+            </div>
             <h3 className="season-spread__title">{current.title}</h3>
             <p className="season-spread__summary">{current.summary}</p>
             <p className="season-spread__voice">{current.voiceShift}</p>
@@ -84,7 +107,10 @@ export function FourSeasonsArc({ seasons }: FourSeasonsArcProps) {
                 className="season-event"
                 style={{ ['--i' as string]: i }}
               >
-                <div className="season-event__date">{ev.date}</div>
+                <div className="season-event__date">
+                  <span className="season-event__node" aria-hidden="true" />
+                  {ev.date}
+                </div>
                 <div>
                   <div className="season-event__heading">{ev.heading}</div>
                   <p className="season-event__detail">{ev.detail}</p>
@@ -96,4 +122,4 @@ export function FourSeasonsArc({ seasons }: FourSeasonsArcProps) {
       </div>
     </section>
   );
-}
+});

@@ -3,7 +3,7 @@
   --bg-void: #07090d;
   --bg-surface: #0f1219;
   --bg-elevated: #151a24;
-  --bg-glass: rgba(15, 18, 25, 0.72);
+  --bg-glass: rgba(15, 18, 25, 0.78);
 
   --border-hairline: rgba(215, 222, 236, 0.085);
   --border-strong: rgba(215, 222, 236, 0.18);
@@ -26,6 +26,7 @@
   --cyan-glow: rgba(92, 225, 230, 0.24);
 
   --amber-lamp: #f2a96b;
+  --lavender: #bba4ff;
 
   /* Archival Letter Paper Folio */
   --paper-ambient: #e7e4de;
@@ -53,7 +54,6 @@
   --container-max: 1180px;
   --ease-cinema: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-snap: cubic-bezier(0.16, 1, 0.3, 1);
-  --ease-silk: cubic-bezier(0.19, 1, 0.22, 1);
 }
 
 *,
@@ -132,7 +132,7 @@ select:focus-visible,
 }
 
 .tabular {
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: lining-nums tabular-nums;
 }
 
 .mono {
@@ -147,14 +147,18 @@ select:focus-visible,
   padding-inline: clamp(1.25rem, 4.2vw, 3rem);
 }
 
-/* Subtle 35mm analog film grain overlay */
+/* Pre-baked 64x64 tiled WebP film grain (replaces live 7.7MP SVG feTurbulence!) */
 .film-grain {
   position: fixed;
   inset: 0;
   z-index: 60;
   pointer-events: none;
-  opacity: 0.036;
-  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.88' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  opacity: 0.42;
+  background-image: url('../assets/grain.webp');
+  background-repeat: repeat;
+  background-size: 96px 96px;
+  contain: strict;
+  transform: translateZ(0);
 }
 
 /* Optical shutter flash transition */
@@ -169,47 +173,38 @@ select:focus-visible,
     rgba(242, 73, 124, 0.18) 52%,
     rgba(7, 9, 13, 0.94)
   );
-  animation: shutterPulse 440ms var(--ease-snap) forwards;
+  animation: shutterPulse 420ms var(--ease-snap) forwards;
 }
 
 @keyframes shutterPulse {
-  0% {
-    opacity: 0;
-  }
-  20% {
-    opacity: 0.88;
-  }
-  100% {
-    opacity: 0;
-  }
+  0% { opacity: 0; }
+  20% { opacity: 0.86; }
+  100% { opacity: 0; }
 }
 
-/* Scroll Focus-Pull Reveal */
+/* Pure GPU compositor reveal (zero filter: blur() rasterization stalls!) */
 .reveal-stage {
   opacity: 0;
-  filter: blur(5px);
-  transform: translateY(20px);
+  transform: translate3d(0, 20px, 0);
   transition:
-    opacity 680ms var(--ease-cinema),
-    filter 720ms var(--ease-cinema),
-    transform 720ms var(--ease-cinema);
+    opacity 620ms var(--ease-cinema),
+    transform 660ms var(--ease-cinema);
 }
 
 .reveal-stage--in {
   opacity: 1;
-  filter: blur(0);
-  transform: translateY(0);
+  transform: translate3d(0, 0, 0);
 }
 
 .section-block {
   position: relative;
-  padding-block: clamp(5.25rem, 10.5vw, 8.75rem);
+  padding-block: clamp(5rem, 9.5vw, 8.25rem);
   border-top: 1px solid var(--border-hairline);
   scroll-margin-top: 72px;
   overflow: clip;
+  contain: layout style;
 }
 
-/* Ambient radial mist glow behind dark sections */
 .section-block::before {
   content: '';
   position: absolute;
@@ -220,8 +215,8 @@ select:focus-visible,
   transform: translateX(-50%);
   background: radial-gradient(
     ellipse at center,
-    rgba(242, 73, 124, 0.065) 0%,
-    rgba(92, 225, 230, 0.032) 44%,
+    rgba(242, 73, 124, 0.062) 0%,
+    rgba(92, 225, 230, 0.03) 44%,
     transparent 74%
   );
   pointer-events: none;
@@ -250,7 +245,7 @@ select:focus-visible,
   height: 6px;
   border-radius: 999px;
   background-color: var(--cyan);
-  box-shadow: 0 0 12px var(--cyan);
+  box-shadow: 0 0 10px var(--cyan);
 }
 
 .section-title {
@@ -269,9 +264,12 @@ select:focus-visible,
   color: var(--text-muted);
 }
 
-/* Universal tactile enhancements */
+/* Tactile controls — will-change promoted only on active interaction */
 [data-magnetic] {
   transition: transform 280ms var(--ease-snap);
+}
+
+[data-magnetic]:hover {
   will-change: transform;
 }
 
@@ -283,48 +281,20 @@ select:focus-visible,
   transform: perspective(1000px) rotateX(var(--rx)) rotateY(var(--ry));
   transition:
     transform 420ms var(--ease-cinema),
-    border-color 280ms var(--ease-cinema),
-    box-shadow 280ms var(--ease-cinema);
-  will-change: transform;
+    border-color 260ms var(--ease-cinema),
+    box-shadow 260ms var(--ease-cinema);
 }
 
 [data-tilt].is-tilting {
-  transition:
-    transform 90ms linear,
-    border-color 280ms var(--ease-cinema),
-    box-shadow 280ms var(--ease-cinema);
+  will-change: transform;
+  transition-duration: 90ms !important;
+  transition-timing-function: linear !important;
 }
 
-[data-spot] {
-  --mx: 50%;
-  --my: 50%;
-  position: relative;
-}
-
-[data-spot]::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background: radial-gradient(
-    460px circle at var(--mx) var(--my),
-    rgba(242, 73, 124, 0.085),
-    rgba(92, 225, 230, 0.03) 38%,
-    transparent 68%
-  );
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 320ms var(--ease-cinema);
-  z-index: 0;
-}
-
-[data-spot]:hover::after {
-  opacity: 1;
-}
-
-[data-spot] > * {
-  position: relative;
-  z-index: 1;
+@media (max-width: 720px) {
+  .film-grain {
+    display: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -334,7 +304,6 @@ select:focus-visible,
 
   .reveal-stage {
     opacity: 1;
-    filter: none;
     transform: none;
   }
 

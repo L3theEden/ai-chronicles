@@ -18,8 +18,8 @@ export const report2026: AnnualReport = {
   subtitle:
     '暮色降下，湿黑的路面映着一盏未熄的窗。这是 L3theEden 与 AI 共同显影的 2026 年——三百六十五天里的光影刻度、几处未曾留意的回声、六件落地的器物，和一封趁夜写就的信。',
   dateRange: '2026.01.25 — 2026.12.30',
-  heroImage: './assets/2026/hero-nightwatch.jpg',
-  letterImage: './assets/2026/letter-seal.jpg',
+  heroImage: './assets/2026/hero-nightwatch.webp',
+  letterImage: './assets/2026/letter-seal.webp',
   highlights: highlights2026,
   heatmap: {
     days: days365_2026,

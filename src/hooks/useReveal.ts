@@ -14,41 +14,24 @@ export function useReveal(threshold = 0.02) {
       return;
     }
 
-    // Immediately reveal if already scrolled into or past viewport (e.g. reload mid-page)
-    const checkNow = () => {
-      const rect = el.getBoundingClientRect();
-      if (rect.top < window.innerHeight * 1.05) {
-        setVisible(true);
-        return true;
-      }
-      return false;
-    };
-
-    if (checkNow()) return;
+    // Reveal immediately if already scrolled into or above viewport (e.g. reload mid-page)
+    if (el.getBoundingClientRect().top < window.innerHeight * 1.08) {
+      setVisible(true);
+      return;
+    }
 
     const obs = new IntersectionObserver(
       (entries) => {
-        if (entries.some((e) => e.isIntersecting) || checkNow()) {
+        if (entries.some((e) => e.isIntersecting)) {
           setVisible(true);
           obs.disconnect();
         }
       },
-      { threshold, rootMargin: '0px 0px 40px 0px' }
+      { threshold, rootMargin: '0px 0px 90px 0px' }
     );
 
-    const onScroll = () => {
-      if (checkNow()) {
-        obs.disconnect();
-        window.removeEventListener('scroll', onScroll);
-      }
-    };
-
     obs.observe(el);
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => {
-      obs.disconnect();
-      window.removeEventListener('scroll', onScroll);
-    };
+    return () => obs.disconnect();
   }, [threshold]);
 
   return { ref, visible };

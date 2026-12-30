@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { Aperture, Moon, RotateCcw } from 'lucide-react';
+import { memo, useEffect, useRef, useState } from 'react';
+import { Aperture, Moon, Music, RotateCcw } from 'lucide-react';
 import { IrisOverlay } from './IrisOverlay';
 import { soundscape } from '../lib/soundscape';
 import { lockScroll, scrollToTarget } from '../lib/motion';
@@ -7,6 +7,7 @@ import { useReveal } from '../hooks/useReveal';
 
 interface NightCurtainProps {
   year: string;
+  soundOn: boolean;
   onReplayIntro: () => void;
 }
 
@@ -60,15 +61,34 @@ function getCountdownTo2027(now: Date): string | null {
   return `距离 2027 年下一卷未曝光底片，还有 ${days} 天 ${String(hours).padStart(2, '0')}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
 }
 
-export function NightCurtain({ year, onReplayIntro }: NightCurtainProps) {
+export const NightCurtain = memo(function NightCurtain({
+  year,
+  soundOn,
+  onReplayIntro,
+}: NightCurtainProps) {
   const { ref, visible } = useReveal();
+  const sectionRef = useRef<HTMLElement | null>(null);
+  const [inView, setInView] = useState(false);
   const [now, setNow] = useState(() => new Date());
-  const [curtainPhase, setCurtainPhase] = useState<'idle' | 'closing' | 'closed' | 'opening'>('idle');
+  const [curtainPhase, setCurtainPhase] = useState<'idle' | 'closing' | 'closed' | 'opening'>(
+    'idle'
+  );
+
+  // Only tick the 1-second clock when Finale or Goodnight curtain is actually on screen
+  useEffect(() => {
+    const el = sectionRef.current;
+    if (!el) return;
+    const io = new IntersectionObserver(([e]) => setInView(e.isIntersecting), { threshold: 0.01 });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
 
   useEffect(() => {
+    if (!inView && curtainPhase === 'idle') return;
+    setNow(new Date());
     const id = window.setInterval(() => setNow(new Date()), 1000);
     return () => window.clearInterval(id);
-  }, []);
+  }, [inView, curtainPhase]);
 
   useEffect(() => {
     const locked = curtainPhase === 'closing' || curtainPhase === 'closed';
@@ -81,22 +101,22 @@ export function NightCurtain({ year, onReplayIntro }: NightCurtainProps) {
 
   const closeShutter = () => {
     if (curtainPhase !== 'idle') return;
-    if (!soundscape.isEnabled()) soundscape.enable();
-    soundscape.playIris(false);
+    // Respect silent mode if user explicitly muted / entered silently
+    if (soundscape.isEnabled()) soundscape.playIris(false);
     setCurtainPhase('closing');
   };
 
   const reopenShutter = () => {
     if (curtainPhase !== 'closed') return;
-    soundscape.playIris(true);
+    if (soundscape.isEnabled()) soundscape.playIris(true);
     setCurtainPhase('opening');
   };
 
   return (
     <>
-      <section id="finale" className="section-block finale">
+      <section id="finale" ref={sectionRef} className="section-block finale">
         <div ref={ref} className={`container reveal-stage ${visible ? 'reveal-stage--in' : ''}`}>
-          <div className="finale__card" data-spot>
+          <div className="finale__card">
             <div className="finale__beam" aria-hidden="true" />
             <div className="finale__badge">
               <span className="finale__dot" aria-hidden="true" />
@@ -147,7 +167,7 @@ export function NightCurtain({ year, onReplayIntro }: NightCurtainProps) {
         <IrisOverlay
           initial={curtainPhase === 'closing' ? 1 : 0}
           target={curtainPhase === 'opening' ? 1 : 0}
-          duration={1450}
+          duration={1400}
           className={`goodnight ${curtainPhase === 'closed' ? 'goodnight--shown' : ''}`}
           onSettled={(val) => {
             if (val === 0 && curtainPhase === 'closing') {
@@ -175,6 +195,19 @@ export function NightCurtain({ year, onReplayIntro }: NightCurtainProps) {
                 <Aperture size={16} aria-hidden="true" />
                 再次推开取景器
               </button>
+              {!soundOn ? (
+                <button
+                  type="button"
+                  className="intro__silent"
+                  onClick={() => {
+                    soundscape.enable();
+                    window.setTimeout(() => soundscape.playMusicBox(), 160);
+                  }}
+                >
+                  <Music size={14} aria-hidden="true" style={{ marginRight: 6, verticalAlign: -2 }} />
+                  播放晚安八音盒
+                </button>
+              ) : null}
               <button
                 type="button"
                 className="intro__silent"
@@ -192,4 +225,4 @@ export function NightCurtain({ year, onReplayIntro }: NightCurtainProps) {
       ) : null}
     </>
   );
-}
+});

@@ -12,12 +12,12 @@ interface IrisOverlayProps {
 }
 
 const BLADES = 9;
-
 const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 
 /**
- * A canvas-drawn lens diaphragm. Nine blades rotate as the polygonal hole widens,
- * with brushed-metal sheen, blade seams and a rose rim glow on the aperture edge.
+ * 9-blade lens diaphragm drawn on canvas.
+ * Zero idle RAF when resting closed (CSS pinhole dot breathes at 0% JS cost),
+ * zero expensive ctx.shadowBlur (uses fast double-stroke rim light), DPR capped at 1.5.
  */
 export function IrisOverlay({
   target,
@@ -40,7 +40,7 @@ export function IrisOverlay({
     let w = 0;
     let h = 0;
 
-    const draw = (a: number, time: number) => {
+    const draw = (a: number) => {
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       const dpr = canvas.width / Math.max(1, w);
@@ -52,9 +52,8 @@ export function IrisOverlay({
       const halfDiag = Math.hypot(w, h) / 2;
       const Rmax = (halfDiag / Math.cos(Math.PI / BLADES)) * 1.04;
       const r = Math.max(0, a) * Rmax;
-      const phi = (1 - a) * 1.05 + time * 0.00002;
+      const phi = (1 - a) * 1.05;
 
-      // blade body: dark anodised metal with a conic sheen, one lobe per blade
       ctx.save();
       const anyCtx = ctx as CanvasRenderingContext2D & {
         createConicGradient?: (a: number, x: number, y: number) => CanvasGradient;
@@ -63,10 +62,10 @@ export function IrisOverlay({
         const g = anyCtx.createConicGradient(phi, cx, cy);
         for (let i = 0; i <= BLADES; i++) {
           const o = i / BLADES;
-          g.addColorStop(Math.min(1, o), '#0c0e13');
+          g.addColorStop(Math.min(1, o), '#0b0d12');
           if (i < BLADES) {
-            g.addColorStop(o + 0.35 / BLADES, '#1a1e28');
-            g.addColorStop(o + 0.62 / BLADES, '#10131a');
+            g.addColorStop(o + 0.35 / BLADES, '#191d27');
+            g.addColorStop(o + 0.62 / BLADES, '#0f1219');
           }
         }
         ctx.fillStyle = g;
@@ -75,21 +74,18 @@ export function IrisOverlay({
       }
       ctx.fillRect(0, 0, w, h);
 
-      // radial vignette for depth
       const vg = ctx.createRadialGradient(cx, cy, Math.max(4, r * 0.9), cx, cy, halfDiag * 1.1);
       vg.addColorStop(0, 'rgba(0,0,0,0)');
       vg.addColorStop(1, 'rgba(0,0,0,0.65)');
       ctx.fillStyle = vg;
       ctx.fillRect(0, 0, w, h);
 
-      // polygon vertices of the aperture
       const verts: [number, number][] = [];
       for (let k = 0; k < BLADES; k++) {
         const ang = phi + (k * Math.PI * 2) / BLADES;
         verts.push([cx + Math.cos(ang) * r, cy + Math.sin(ang) * r]);
       }
 
-      // blade seams: extend each polygon edge tangentially outward
       ctx.lineCap = 'round';
       for (let k = 0; k < BLADES; k++) {
         const [x0, y0] = verts[k];
@@ -121,7 +117,6 @@ export function IrisOverlay({
         ctx.stroke();
       }
 
-      // cut the aperture hole
       if (r > 0.5) {
         ctx.globalCompositeOperation = 'destination-out';
         ctx.beginPath();
@@ -130,30 +125,30 @@ export function IrisOverlay({
         ctx.fill();
         ctx.globalCompositeOperation = 'source-over';
 
-        // rose rim light along the blade edges
-        const rimAlpha = Math.max(0, 0.7 - a * 0.9);
+        // Fast double-stroke rose rim light (zero shadowBlur stall)
+        const rimAlpha = Math.max(0, 0.72 - a * 0.9);
         if (rimAlpha > 0.01) {
-          ctx.strokeStyle = `rgba(242,73,124,${rimAlpha.toFixed(3)})`;
-          ctx.shadowColor = 'rgba(242,73,124,0.8)';
-          ctx.shadowBlur = 14;
-          ctx.lineWidth = 1.2;
           ctx.beginPath();
           verts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
           ctx.closePath();
+          ctx.strokeStyle = `rgba(242,73,124,${(rimAlpha * 0.2).toFixed(3)})`;
+          ctx.lineWidth = 5.5;
           ctx.stroke();
-          ctx.shadowBlur = 0;
+          ctx.strokeStyle = `rgba(242,73,124,${rimAlpha.toFixed(3)})`;
+          ctx.lineWidth = 1.3;
+          ctx.stroke();
         }
       }
       ctx.restore();
     };
 
     const resize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
       w = window.innerWidth;
       h = window.innerHeight;
       canvas.width = Math.floor(w * dpr);
       canvas.height = Math.floor(h * dpr);
-      draw(valueRef.current, performance.now());
+      draw(valueRef.current === 0 ? 0.012 : valueRef.current);
     };
     resize();
     window.addEventListener('resize', resize);
@@ -161,17 +156,7 @@ export function IrisOverlay({
     let raf = 0;
     const from = valueRef.current;
     if (from === target) {
-      // idle: closed iris gently breathes
-      if (target === 0 && !prefersReducedMotion()) {
-        const idle = (t: number) => {
-          const breath = 0.012 + Math.sin(t * 0.0016) * 0.004;
-          draw(breath, t);
-          raf = requestAnimationFrame(idle);
-        };
-        raf = requestAnimationFrame(idle);
-      } else {
-        draw(target, 0);
-      }
+      draw(target === 0 ? 0.012 : target);
     } else {
       const dur = prefersReducedMotion() ? 1 : duration;
       const start = performance.now();
@@ -180,7 +165,7 @@ export function IrisOverlay({
         const p = Math.min(1, (t - start) / dur);
         const v = startVal + (target - startVal) * ease(p);
         valueRef.current = v;
-        draw(v, t);
+        draw(v);
         if (p < 1) raf = requestAnimationFrame(step);
         else {
           valueRef.current = target;

@@ -6,11 +6,10 @@ const useDesktopCursor = () =>
   window.matchMedia('(hover: hover) and (pointer: fine) and (min-width: 900px)').matches;
 
 /**
- * One delegated pointer listener drives every "tactile" detail on the page:
- *  · a rangefinder-style cursor (exact dot + lagging focus ring + contextual label)
- *  · magnetic buttons            [data-magnetic]
- *  · 3D tilt + light spot cards  [data-tilt]
- *  · spotlight-only surfaces     [data-spot]
+ * High-performance delegated pointer controller:
+ * - Sleeping RAF loop: runs ONLY while cursor ring is gliding to settle (0% idle CPU)
+ * - Cached DOMRect for hovered magnetic/tilt elements (0 per-pixel layout reflows)
+ * - Debounced post-scroll cursor sync (0 elementFromPoint() during scrolling!)
  */
 export function Interactions() {
   const dotRef = useRef<HTMLDivElement | null>(null);
@@ -28,10 +27,13 @@ export function Interactions() {
 
     const pos = { x: -100, y: -100, rx: -100, ry: -100 };
     let magnet: HTMLElement | null = null;
+    let magnetRect: DOMRect | null = null;
     let tilt: HTMLElement | null = null;
+    let tiltRect: DOMRect | null = null;
     let activeCtxEl: HTMLElement | null = null;
     let mode = '';
     let raf = 0;
+    let scrollSyncTimer = 0;
     let visible = false;
 
     const setMode = (next: string, text = '') => {
@@ -59,24 +61,53 @@ export function Interactions() {
       else if (interactive) setMode('hover');
       else setMode('');
 
-      if (ring) {
-        ring.classList.toggle('cursor-ring--flip', x > window.innerWidth - 130);
-      }
+      ring?.classList.toggle('cursor-ring--flip', x > window.innerWidth - 135);
     };
 
     const resetMagnet = () => {
       if (magnet) {
         magnet.style.transform = '';
         magnet = null;
+        magnetRect = null;
       }
     };
+
     const resetTilt = () => {
       if (tilt) {
         tilt.style.setProperty('--rx', '0deg');
         tilt.style.setProperty('--ry', '0deg');
         tilt.classList.remove('is-tilting');
         tilt = null;
+        tiltRect = null;
       }
+    };
+
+    const invalidateRects = () => {
+      magnetRect = null;
+      tiltRect = null;
+    };
+
+    const loop = () => {
+      const dx = pos.x - pos.rx;
+      const dy = pos.y - pos.ry;
+      pos.rx += dx * 0.2;
+      pos.ry += dy * 0.2;
+
+      if (dot) dot.style.transform = `translate3d(${pos.x}px, ${pos.y}px, 0)`;
+      if (ring) ring.style.transform = `translate3d(${pos.rx.toFixed(1)}px, ${pos.ry.toFixed(1)}px, 0)`;
+
+      if (Math.abs(dx) > 0.2 || Math.abs(dy) > 0.2) {
+        raf = requestAnimationFrame(loop);
+      } else {
+        pos.rx = pos.x;
+        pos.ry = pos.y;
+        if (ring) ring.style.transform = `translate3d(${pos.x}px, ${pos.y}px, 0)`;
+        raf = 0;
+      }
+    };
+
+    const wakeCursor = () => {
+      if (useCursor && !raf) raf = requestAnimationFrame(loop);
     };
 
     const onMove = (e: PointerEvent) => {
@@ -90,6 +121,8 @@ export function Interactions() {
         ring.style.opacity = '1';
         dot.style.opacity = '1';
       }
+      wakeCursor();
+
       const target = e.target as Element | null;
       if (!target || !(target instanceof Element)) return;
 
@@ -100,52 +133,72 @@ export function Interactions() {
         if (ctxEl) setMode(ctxEl.dataset.cursor ?? 'hover', ctxEl.dataset.cursorLabel ?? '');
         else if (interactive) setMode('hover');
         else setMode('');
-        ring?.classList.toggle('cursor-ring--flip', pos.x > window.innerWidth - 130);
+        ring?.classList.toggle('cursor-ring--flip', pos.x > window.innerWidth - 135);
       }
 
       if (reduced) return;
 
-      // magnetic
+      // Magnetic button (cached DOMRect)
       const m = target.closest<HTMLElement>('[data-magnetic]');
-      if (m !== magnet) resetMagnet();
-      if (m) {
-        magnet = m;
-        const r = m.getBoundingClientRect();
-        const dx = e.clientX - (r.left + r.width / 2);
-        const dy = e.clientY - (r.top + r.height / 2);
-        m.style.transform = `translate3d(${dx * 0.22}px, ${dy * 0.32}px, 0)`;
+      if (m !== magnet) {
+        resetMagnet();
+        if (m) {
+          magnet = m;
+          magnetRect = m.getBoundingClientRect();
+        }
+      }
+      if (magnet) {
+        if (!magnetRect) magnetRect = magnet.getBoundingClientRect();
+        const dx = e.clientX - (magnetRect.left + magnetRect.width * 0.5);
+        const dy = e.clientY - (magnetRect.top + magnetRect.height * 0.5);
+        magnet.style.transform = `translate3d(${(dx * 0.22).toFixed(1)}px, ${(dy * 0.3).toFixed(1)}px, 0)`;
       }
 
-      // tilt + spot
+      // 3D tilt card (cached DOMRect)
       const t = target.closest<HTMLElement>('[data-tilt]');
-      if (t !== tilt) resetTilt();
-      if (t) {
-        tilt = t;
-        const r = t.getBoundingClientRect();
-        const px = (e.clientX - r.left) / r.width;
-        const py = (e.clientY - r.top) / r.height;
-        const max = Number(t.dataset.tilt || 6);
-        t.classList.add('is-tilting');
-        t.style.setProperty('--rx', `${((0.5 - py) * max).toFixed(2)}deg`);
-        t.style.setProperty('--ry', `${((px - 0.5) * max).toFixed(2)}deg`);
-        t.style.setProperty('--mx', `${(px * 100).toFixed(1)}%`);
-        t.style.setProperty('--my', `${(py * 100).toFixed(1)}%`);
+      if (t !== tilt) {
+        resetTilt();
+        if (t) {
+          tilt = t;
+          tiltRect = t.getBoundingClientRect();
+        }
       }
-      const s = target.closest<HTMLElement>('[data-spot]');
-      if (s && s !== t) {
-        const r = s.getBoundingClientRect();
-        s.style.setProperty('--mx', `${(((e.clientX - r.left) / r.width) * 100).toFixed(1)}%`);
-        s.style.setProperty('--my', `${(((e.clientY - r.top) / r.height) * 100).toFixed(1)}%`);
+      if (tilt) {
+        if (!tiltRect) tiltRect = tilt.getBoundingClientRect();
+        const px = Math.min(1, Math.max(0, (e.clientX - tiltRect.left) / Math.max(1, tiltRect.width)));
+        const py = Math.min(1, Math.max(0, (e.clientY - tiltRect.top) / Math.max(1, tiltRect.height)));
+        const max = Number(tilt.dataset.tilt || 5);
+        tilt.classList.add('is-tilting');
+        tilt.style.setProperty('--rx', `${((0.5 - py) * max).toFixed(2)}deg`);
+        tilt.style.setProperty('--ry', `${((px - 0.5) * max).toFixed(2)}deg`);
+        tilt.style.setProperty('--mx', `${(px * 100).toFixed(1)}%`);
+        tilt.style.setProperty('--my', `${(py * 100).toFixed(1)}%`);
       }
     };
 
     const onDown = () => ring?.classList.add('is-pressed');
     const onUp = () => {
       ring?.classList.remove('is-pressed');
-      window.setTimeout(() => syncCursorFromPoint(pos.x, pos.y), 120);
+      if (useCursor) {
+        window.setTimeout(() => {
+          if (activeCtxEl && !activeCtxEl.isConnected) setMode('');
+          syncCursorFromPoint(pos.x, pos.y);
+        }, 140);
+      }
+    };
+    const onClick = () => {
+      if (useCursor) {
+        window.setTimeout(() => syncCursorFromPoint(pos.x, pos.y), 180);
+      }
     };
     const onScroll = () => {
-      if (useCursor && visible) syncCursorFromPoint(pos.x, pos.y);
+      invalidateRects();
+      if (!useCursor || !visible) return;
+      if (scrollSyncTimer) window.clearTimeout(scrollSyncTimer);
+      scrollSyncTimer = window.setTimeout(() => {
+        scrollSyncTimer = 0;
+        syncCursorFromPoint(pos.x, pos.y);
+      }, 150);
     };
     const onLeaveWindow = () => {
       visible = false;
@@ -155,38 +208,27 @@ export function Interactions() {
       resetTilt();
     };
 
-    let frameTick = 0;
-    const loop = () => {
-      pos.rx += (pos.x - pos.rx) * 0.18;
-      pos.ry += (pos.y - pos.ry) * 0.18;
-      if (dot) dot.style.transform = `translate3d(${pos.x}px, ${pos.y}px, 0)`;
-      if (ring) ring.style.transform = `translate3d(${pos.rx}px, ${pos.ry}px, 0)`;
-      // Clear stale cursor label if the hovered trigger unmounted or was covered by an overlay
-      if (++frameTick % 12 === 0 && visible) {
-        if ((activeCtxEl && !activeCtxEl.isConnected) || mode) {
-          syncCursorFromPoint(pos.x, pos.y);
-        }
-      }
-      raf = requestAnimationFrame(loop);
-    };
-
     document.addEventListener('pointermove', onMove, { passive: true });
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', invalidateRects, { passive: true });
     if (useCursor) {
       document.addEventListener('pointerdown', onDown);
       document.addEventListener('pointerup', onUp);
-      window.addEventListener('scroll', onScroll, { passive: true });
+      document.addEventListener('click', onClick);
       document.documentElement.addEventListener('mouseleave', onLeaveWindow);
-      raf = requestAnimationFrame(loop);
     }
 
     return () => {
       document.removeEventListener('pointermove', onMove);
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', invalidateRects);
       document.removeEventListener('pointerdown', onDown);
       document.removeEventListener('pointerup', onUp);
-      window.removeEventListener('scroll', onScroll);
+      document.removeEventListener('click', onClick);
       document.documentElement.removeEventListener('mouseleave', onLeaveWindow);
       document.documentElement.classList.remove('has-cursor');
-      cancelAnimationFrame(raf);
+      if (raf) cancelAnimationFrame(raf);
+      if (scrollSyncTimer) window.clearTimeout(scrollSyncTimer);
     };
   }, []);
 
