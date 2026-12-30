@@ -2,6 +2,16 @@ import { useState } from 'react';
 import type { DiscoveryItem } from '../years/types';
 import { soundscape } from '../lib/soundscape';
 import { useReveal } from '../hooks/useReveal';
+import { useCountUpText } from '../lib/motion';
+
+function DevelopingValue({ text }: { text: string }) {
+  const out = useCountUpText(text, true, 1100);
+  return (
+    <span className="discovery-detail__value" aria-label={text}>
+      {out}
+    </span>
+  );
+}
 
 interface UnnoticedDetailsProps {
   discoveries: DiscoveryItem[];
@@ -27,7 +37,21 @@ export function UnnoticedDetails({ discoveries }: UnnoticedDetailsProps) {
         </p>
 
         <div className="discoveries-grid">
-          <div className="discoveries-list" role="tablist" aria-label="六枚年度底片列表">
+          <div
+            className="discoveries-list"
+            role="tablist"
+            aria-label="六枚年度底片列表"
+            onKeyDown={(e) => {
+              const idx = discoveries.findIndex((d) => d.id === current.id);
+              const next = e.key === 'ArrowDown' ? idx + 1 : e.key === 'ArrowUp' ? idx - 1 : idx;
+              if (next !== idx && discoveries[next]) {
+                e.preventDefault();
+                soundscape.playApertureTick(next + 3);
+                setActiveId(discoveries[next].id);
+                (e.currentTarget.children[next] as HTMLElement | undefined)?.focus();
+              }
+            }}
+          >
             {discoveries.map((item, idx) => {
               const selected = item.id === current.id;
               return (
@@ -56,9 +80,13 @@ export function UnnoticedDetails({ discoveries }: UnnoticedDetailsProps) {
             })}
           </div>
 
-          <article key={current.id} className="discovery-detail" role="tabpanel">
+          <article key={current.id} className="discovery-detail" role="tabpanel" data-tilt="3">
+            <span className="discovery-detail__ghost" aria-hidden="true">
+              {String(discoveries.findIndex((d) => d.id === current.id) + 1).padStart(2, '0')}
+            </span>
+            <span className="discovery-detail__glare" aria-hidden="true" />
             <div className="discovery-detail__stat">
-              <span className="discovery-detail__value">{current.metricValue}</span>
+              <DevelopingValue text={current.metricValue} />
               <span className="discovery-detail__label">{current.metricLabel}</span>
             </div>
             <h3 className="discovery-detail__headline">{current.headline}</h3>

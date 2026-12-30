@@ -10,6 +10,7 @@ import { seasons2026 } from './timeline';
 import { discoveries2026 } from './discoveries';
 import { pantheon2026, tools2026, works2026 } from './constellation';
 import { letter2026 } from './letter';
+import { frames2026 } from './frames';
 
 export const report2026: AnnualReport = {
   year: '2026',
@@ -38,6 +39,7 @@ export const report2026: AnnualReport = {
       '一整年的光斑落在午后与深夜两座波峰上。清晨五点到八点之间，屏幕完全熄灭，连一次试探也不曾落下；而晚上十一点，总是一天里取景框最亮的那一刻。',
   },
   monthly: monthly2026,
+  frames: frames2026,
   seasons: seasons2026,
   discoveries: discoveries2026,
   works: works2026,

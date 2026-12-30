@@ -27,7 +27,21 @@ export function FourSeasonsArc({ seasons }: FourSeasonsArcProps) {
         </p>
 
         <div className="seasons-controls">
-          <div className="segmented-rail" role="tablist" aria-label="2026 四季章节">
+          <div
+            className="segmented-rail segmented-rail--slider"
+            role="tablist"
+            aria-label="2026 四季章节"
+            style={{ ['--n' as string]: seasons.length, ['--k' as string]: seasons.findIndex((s) => s.id === current.id) }}
+            onKeyDown={(e) => {
+              const idx = seasons.findIndex((s) => s.id === current.id);
+              const next = e.key === 'ArrowRight' ? idx + 1 : e.key === 'ArrowLeft' ? idx - 1 : idx;
+              if (next !== idx && seasons[next]) {
+                soundscape.playApertureTick(next * 2);
+                setActiveId(seasons[next].id);
+              }
+            }}
+          >
+            <span className="segmented-rail__thumb" aria-hidden="true" />
             {seasons.map((season, idx) => {
               const selected = season.id === current.id;
               return (
@@ -51,9 +65,12 @@ export function FourSeasonsArc({ seasons }: FourSeasonsArcProps) {
           </div>
         </div>
 
-        <div key={current.id} className="season-spread" role="tabpanel">
+        <div key={current.id} className={`season-spread season-spread--${current.id}`} role="tabpanel" data-spot>
           <div className="season-spread__accent" aria-hidden="true" />
-          <div>
+          <div className="season-spread__glyph" aria-hidden="true">
+            {current.seasonLabel.charAt(0)}
+          </div>
+          <div className="season-spread__text">
             <div className="season-spread__period">{current.period}</div>
             <h3 className="season-spread__title">{current.title}</h3>
             <p className="season-spread__summary">{current.summary}</p>
@@ -61,8 +78,12 @@ export function FourSeasonsArc({ seasons }: FourSeasonsArcProps) {
           </div>
 
           <ul className="season-events">
-            {current.events.map((ev) => (
-              <li key={`${ev.date}-${ev.heading}`} className="season-event">
+            {current.events.map((ev, i) => (
+              <li
+                key={`${ev.date}-${ev.heading}`}
+                className="season-event"
+                style={{ ['--i' as string]: i }}
+              >
                 <div className="season-event__date">{ev.date}</div>
                 <div>
                   <div className="season-event__heading">{ev.heading}</div>

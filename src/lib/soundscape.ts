@@ -1,17 +1,22 @@
-// Pure Web Audio API procedural soundscape for AI Chronicles
-// Synthesizes Leica-inspired mechanical clicks, aperture ticks, crystalline chimes,
-// wax-seal paper unfold, and an optional misty nocturnal drone.
+// Procedural Web Audio soundscape for AI Chronicles.
+// Every sound is synthesised at runtime — no audio files ship with the site.
+// A shared master bus + a generated-impulse reverb give the chimes and the
+// closing music box a sense of space, like a small room late at night.
+
+type Ambient = {
+  master: GainNode;
+  sources: (OscillatorNode | AudioBufferSourceNode)[];
+  lfo: OscillatorNode;
+};
 
 class SoundscapeEngine {
   private ctx: AudioContext | null = null;
   private enabled = false;
-  private ambientNodes: {
-    master: GainNode;
-    osc1: OscillatorNode;
-    osc2: OscillatorNode;
-    osc3: OscillatorNode;
-    noise: AudioBufferSourceNode;
-  } | null = null;
+  private bus: GainNode | null = null;
+  private wet: GainNode | null = null;
+  private ambient: Ambient | null = null;
+  private tension: { osc: OscillatorNode; osc2: OscillatorNode; gain: GainNode } | null = null;
+  private listeners = new Set<(on: boolean) => void>();
 
   private ensureContext(): AudioContext | null {
     if (typeof window === 'undefined') return null;
@@ -21,11 +26,73 @@ class SoundscapeEngine {
         (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       if (!AudioCtx) return null;
       this.ctx = new AudioCtx();
+
+      const bus = this.ctx.createGain();
+      bus.gain.value = 0.9;
+      const comp = this.ctx.createDynamicsCompressor();
+      comp.threshold.value = -18;
+      comp.ratio.value = 3;
+      bus.connect(comp);
+      comp.connect(this.ctx.destination);
+
+      // Generated stereo impulse response: a soft, dark 2.6s tail
+      const len = Math.floor(this.ctx.sampleRate * 2.6);
+      const ir = this.ctx.createBuffer(2, len, this.ctx.sampleRate);
+      for (let c = 0; c < 2; c++) {
+        const d = ir.getChannelData(c);
+        for (let i = 0; i < len; i++) {
+          d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.2);
+        }
+      }
+      const conv = this.ctx.createConvolver();
+      conv.buffer = ir;
+      const tone = this.ctx.createBiquadFilter();
+      tone.type = 'lowpass';
+      tone.frequency.value = 3600;
+      const wet = this.ctx.createGain();
+      wet.gain.value = 0.34;
+      wet.connect(conv);
+      conv.connect(tone);
+      tone.connect(bus);
+
+      this.bus = bus;
+      this.wet = wet;
     }
-    if (this.ctx.state === 'suspended') {
-      void this.ctx.resume();
-    }
+    if (this.ctx.state === 'suspended') void this.ctx.resume();
     return this.ctx;
+  }
+
+  /** route a node to the dry bus and (optionally) the reverb send */
+  private out(node: AudioNode, send = 0) {
+    if (!this.bus) return;
+    node.connect(this.bus);
+    if (send > 0 && this.wet && this.ctx) {
+      const s = this.ctx.createGain();
+      s.gain.value = send;
+      node.connect(s);
+      s.connect(this.wet);
+    }
+  }
+
+  private noiseBuffer(ctx: AudioContext, seconds: number, shape?: (t: number) => number) {
+    const len = Math.max(1, Math.floor(ctx.sampleRate * seconds));
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const ch = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) {
+      ch[i] = (Math.random() * 2 - 1) * (shape ? shape(i / len) : 1);
+    }
+    return buf;
+  }
+
+  public subscribe(fn: (on: boolean) => void) {
+    this.listeners.add(fn);
+    return () => {
+      this.listeners.delete(fn);
+    };
+  }
+
+  private emit() {
+    this.listeners.forEach((fn) => fn(this.enabled));
   }
 
   public isEnabled(): boolean {
@@ -33,11 +100,8 @@ class SoundscapeEngine {
   }
 
   public toggle(): boolean {
-    if (this.enabled) {
-      this.disable();
-    } else {
-      this.enable();
-    }
+    if (this.enabled) this.disable();
+    else this.enable();
     return this.enabled;
   }
 
@@ -46,249 +110,366 @@ class SoundscapeEngine {
     if (!ctx) return;
     this.enabled = true;
     this.startAmbient(ctx);
+    this.emit();
   }
 
   public disable(): void {
     this.enabled = false;
     this.stopAmbient();
+    this.emit();
   }
 
+  // ───────────────────────── ambient: rain on wet asphalt + twilight pad
   private startAmbient(ctx: AudioContext): void {
-    if (this.ambientNodes) return;
+    if (this.ambient) return;
     const now = ctx.currentTime;
     const master = ctx.createGain();
     master.gain.setValueAtTime(0.0001, now);
-    master.gain.exponentialRampToValueAtTime(0.045, now + 2.2);
-    master.connect(ctx.destination);
+    master.gain.exponentialRampToValueAtTime(0.05, now + 3);
+    this.out(master, 0.15);
 
-    // Filtered soft misty wind noise
-    const bufLen = ctx.sampleRate * 4;
-    const noiseBuf = ctx.createBuffer(1, bufLen, ctx.sampleRate);
-    const data = noiseBuf.getChannelData(0);
-    let lastOut = 0;
-    for (let i = 0; i < bufLen; i++) {
-      const white = Math.random() * 2 - 1;
-      data[i] = (lastOut + 0.02 * white) / 1.02;
-      lastOut = data[i];
-      data[i] *= 2.4;
+    // brown-ish noise → distant rain bed
+    const bed = ctx.createBufferSource();
+    const len = ctx.sampleRate * 6;
+    const buf = ctx.createBuffer(2, len, ctx.sampleRate);
+    for (let c = 0; c < 2; c++) {
+      const d = buf.getChannelData(c);
+      let last = 0;
+      for (let i = 0; i < len; i++) {
+        const w = Math.random() * 2 - 1;
+        last = (last + 0.035 * w) / 1.035;
+        // sparse droplets on top of the bed
+        const drop = Math.random() < 0.0009 ? (Math.random() * 2 - 1) * 0.9 : 0;
+        d[i] = last * 2.6 + drop;
+      }
     }
-    const noise = ctx.createBufferSource();
-    noise.buffer = noiseBuf;
-    noise.loop = true;
+    bed.buffer = buf;
+    bed.loop = true;
+    const bedFilter = ctx.createBiquadFilter();
+    bedFilter.type = 'lowpass';
+    bedFilter.frequency.value = 900;
+    const bedGain = ctx.createGain();
+    bedGain.gain.value = 0.42;
+    bed.connect(bedFilter);
+    bedFilter.connect(bedGain);
+    bedGain.connect(master);
+    bed.start(now);
 
-    const noiseFilter = ctx.createBiquadFilter();
-    noiseFilter.type = 'bandpass';
-    noiseFilter.frequency.setValueAtTime(340, now);
-    noiseFilter.Q.setValueAtTime(0.8, now);
-
-    const noiseGain = ctx.createGain();
-    noiseGain.gain.setValueAtTime(0.28, now);
-
-    noise.connect(noiseFilter);
-    noiseFilter.connect(noiseGain);
-    noiseGain.connect(master);
-    noise.start(now);
-
-    // Warm translucent twilight pad (D3 + A3 + F#4/E4 open fifth atmosphere)
+    // pad: D3 · A3 · E4 · F#4 slowly breathing through a moving lowpass
     const padFilter = ctx.createBiquadFilter();
     padFilter.type = 'lowpass';
-    padFilter.frequency.setValueAtTime(520, now);
+    padFilter.frequency.value = 520;
+    padFilter.Q.value = 0.7;
     padFilter.connect(master);
 
-    const makeOsc = (freq: number, gainVal: number, type: OscillatorType) => {
-      const osc = ctx.createOscillator();
-      const g = ctx.createGain();
-      osc.type = type;
-      osc.frequency.setValueAtTime(freq, now);
-      g.gain.setValueAtTime(gainVal, now);
-      osc.connect(g);
-      g.connect(padFilter);
-      osc.start(now);
-      return osc;
-    };
+    const lfo = ctx.createOscillator();
+    const lfoGain = ctx.createGain();
+    lfo.frequency.value = 0.045;
+    lfoGain.gain.value = 260;
+    lfo.connect(lfoGain);
+    lfoGain.connect(padFilter.frequency);
+    lfo.start(now);
 
-    const osc1 = makeOsc(146.83, 0.24, 'sine'); // D3
-    const osc2 = makeOsc(220.0, 0.16, 'sine'); // A3
-    const osc3 = makeOsc(329.63, 0.09, 'triangle'); // E4
+    const sources: (OscillatorNode | AudioBufferSourceNode)[] = [bed];
+    const voices: [number, number, OscillatorType, number][] = [
+      [146.83, 0.22, 'sine', 0],
+      [220.0, 0.14, 'sine', 3],
+      [329.63, 0.07, 'triangle', -4],
+      [369.99, 0.045, 'sine', 5],
+    ];
+    voices.forEach(([f, g, type, detune]) => {
+      const o = ctx.createOscillator();
+      const gn = ctx.createGain();
+      o.type = type;
+      o.frequency.value = f;
+      o.detune.value = detune;
+      gn.gain.value = g;
+      o.connect(gn);
+      gn.connect(padFilter);
+      o.start(now);
+      sources.push(o);
+    });
 
-    this.ambientNodes = { master, osc1, osc2, osc3, noise };
+    this.ambient = { master, sources, lfo };
   }
 
   private stopAmbient(): void {
-    if (!this.ambientNodes || !this.ctx) return;
-    const { master, osc1, osc2, osc3, noise } = this.ambientNodes;
+    if (!this.ambient || !this.ctx) return;
+    const { master, sources, lfo } = this.ambient;
     const now = this.ctx.currentTime;
-    try {
-      master.gain.cancelScheduledValues(now);
-      master.gain.setValueAtTime(Math.max(master.gain.value, 0.0001), now);
-      master.gain.exponentialRampToValueAtTime(0.0001, now + 0.6);
-      window.setTimeout(() => {
-        try {
-          osc1.stop();
-          osc2.stop();
-          osc3.stop();
-          noise.stop();
-          master.disconnect();
-        } catch {
-          // ignore cleanup errors
-        }
-      }, 650);
-    } catch {
-      // ignore
-    }
-    this.ambientNodes = null;
+    master.gain.cancelScheduledValues(now);
+    master.gain.setValueAtTime(Math.max(master.gain.value, 0.0001), now);
+    master.gain.exponentialRampToValueAtTime(0.0001, now + 0.8);
+    window.setTimeout(() => {
+      try {
+        sources.forEach((s) => s.stop());
+        lfo.stop();
+        master.disconnect();
+      } catch {
+        /* already stopped */
+      }
+    }, 900);
+    this.ambient = null;
   }
 
-  // Mechanical Leica M3 cloth-shutter release sound
+  // ───────────────────────── Leica cloth-shutter release
   public playShutter(force = false): void {
     if (!this.enabled && !force) return;
     const ctx = this.ensureContext();
     if (!ctx) return;
     const now = ctx.currentTime;
+    const click = this.noiseBuffer(ctx, 0.05, (t) => Math.exp(-t * 18));
 
-    // 1. Crisp metallic click burst
-    const burstLen = Math.floor(ctx.sampleRate * 0.045);
-    const buf = ctx.createBuffer(1, burstLen, ctx.sampleRate);
-    const ch = buf.getChannelData(0);
-    for (let i = 0; i < burstLen; i++) {
-      const env = Math.exp(-i / (ctx.sampleRate * 0.008));
-      ch[i] = (Math.random() * 2 - 1) * env;
-    }
-    const src = ctx.createBufferSource();
-    src.buffer = buf;
+    const fire = (at: number, freq: number, gain: number) => {
+      const src = ctx.createBufferSource();
+      src.buffer = click;
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = freq;
+      bp.Q.value = 1.6;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(gain, at);
+      g.gain.exponentialRampToValueAtTime(0.001, at + 0.05);
+      src.connect(bp);
+      bp.connect(g);
+      this.out(g, 0.12);
+      src.start(at);
+    };
+    fire(now, 3100, 0.32);
+    fire(now + 0.072, 2100, 0.2);
 
-    const hp = ctx.createBiquadFilter();
-    hp.type = 'bandpass';
-    hp.frequency.setValueAtTime(2900, now);
-    hp.Q.setValueAtTime(1.4, now);
-
-    const g1 = ctx.createGain();
-    g1.gain.setValueAtTime(0.28, now);
-    g1.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
-
-    src.connect(hp);
-    hp.connect(g1);
-    g1.connect(ctx.destination);
-    src.start(now);
-
-    // 2. Subtle camera body thump
     const thump = ctx.createOscillator();
-    const g2 = ctx.createGain();
+    const tg = ctx.createGain();
     thump.type = 'triangle';
-    thump.frequency.setValueAtTime(190, now);
-    thump.frequency.exponentialRampToValueAtTime(58, now + 0.04);
-    g2.gain.setValueAtTime(0.18, now);
-    g2.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
-    thump.connect(g2);
-    g2.connect(ctx.destination);
+    thump.frequency.setValueAtTime(180, now);
+    thump.frequency.exponentialRampToValueAtTime(52, now + 0.05);
+    tg.gain.setValueAtTime(0.2, now);
+    tg.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+    thump.connect(tg);
+    this.out(tg);
     thump.start(now);
-    thump.stop(now + 0.055);
-
-    // 3. Second curtain settle (68ms later)
-    const src2 = ctx.createBufferSource();
-    src2.buffer = buf;
-    const bp2 = ctx.createBiquadFilter();
-    bp2.type = 'bandpass';
-    bp2.frequency.setValueAtTime(2100, now + 0.068);
-    const g3 = ctx.createGain();
-    g3.gain.setValueAtTime(0.16, now + 0.068);
-    g3.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
-    src2.connect(bp2);
-    bp2.connect(g3);
-    g3.connect(ctx.destination);
-    src2.start(now + 0.068);
+    thump.stop(now + 0.07);
   }
 
-  // Delicate aperture ring detent click
+  // ───────────────────────── aperture ring detent
   public playApertureTick(step = 0): void {
     if (!this.enabled) return;
     const ctx = this.ensureContext();
     if (!ctx) return;
     const now = ctx.currentTime;
-
     const osc = ctx.createOscillator();
     const g = ctx.createGain();
     osc.type = 'sine';
-    const baseFreq = 1350 + (step % 12) * 55;
-    osc.frequency.setValueAtTime(baseFreq, now);
-    osc.frequency.exponentialRampToValueAtTime(baseFreq * 0.45, now + 0.016);
-    g.gain.setValueAtTime(0.045, now);
+    const base = 1350 + (Math.abs(step) % 12) * 55;
+    osc.frequency.setValueAtTime(base, now);
+    osc.frequency.exponentialRampToValueAtTime(base * 0.45, now + 0.016);
+    g.gain.setValueAtTime(0.04, now);
     g.gain.exponentialRampToValueAtTime(0.0008, now + 0.018);
-
     osc.connect(g);
-    g.connect(ctx.destination);
+    this.out(g, 0.08);
     osc.start(now);
-    osc.stop(now + 0.02);
+    osc.stop(now + 0.022);
   }
 
-  // Crystalline harmonic chime for constellation stars
+  // ───────────────────────── film advance lever: three short ratchet teeth
+  public playFilmAdvance(): void {
+    if (!this.enabled) return;
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const tooth = this.noiseBuffer(ctx, 0.018, (t) => Math.exp(-t * 9));
+    [0, 0.034, 0.066].forEach((dt, i) => {
+      const src = ctx.createBufferSource();
+      src.buffer = tooth;
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = 2400 - i * 260;
+      bp.Q.value = 2.2;
+      const g = ctx.createGain();
+      g.gain.value = 0.11 - i * 0.02;
+      src.connect(bp);
+      bp.connect(g);
+      this.out(g, 0.05);
+      src.start(now + dt);
+    });
+  }
+
+  // ───────────────────────── crystalline chime (constellation)
   public playStarChime(index = 0): void {
     if (!this.enabled) return;
     const ctx = this.ensureContext();
     if (!ctx) return;
     const now = ctx.currentTime;
-
-    const scale = [587.33, 659.25, 739.99, 880.0, 987.77, 1174.66, 1318.51];
-    const freq = scale[Math.abs(index) % scale.length];
-
-    const osc = ctx.createOscillator();
-    const g = ctx.createGain();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(freq, now);
-    g.gain.setValueAtTime(0.0001, now);
-    g.gain.linearRampToValueAtTime(0.04, now + 0.012);
-    g.gain.exponentialRampToValueAtTime(0.0005, now + 0.65);
-
-    osc.connect(g);
-    g.connect(ctx.destination);
-    osc.start(now);
-    osc.stop(now + 0.68);
+    const scale = [587.33, 659.25, 739.99, 880.0, 987.77, 1174.66, 1318.51, 1479.98];
+    const f = scale[Math.abs(index) % scale.length];
+    [1, 2.01, 3.98].forEach((mult, i) => {
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = 'sine';
+      o.frequency.value = f * mult;
+      const peak = [0.035, 0.01, 0.004][i];
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(peak, now + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.0002, now + 1.1 - i * 0.3);
+      o.connect(g);
+      this.out(g, 0.55);
+      o.start(now);
+      o.stop(now + 1.2);
+    });
   }
 
-  // Warm wax-seal unfold + harmonic bloom for the 2026 Letter
+  // ───────────────────────── iris: a dry mechanical sweep
+  public playIris(opening = true): void {
+    if (!this.enabled) return;
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const src = ctx.createBufferSource();
+    src.buffer = this.noiseBuffer(ctx, 1.1, (t) => Math.sin(Math.PI * t) * 0.8);
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.Q.value = 3;
+    bp.frequency.setValueAtTime(opening ? 500 : 2600, now);
+    bp.frequency.exponentialRampToValueAtTime(opening ? 2600 : 420, now + 1.0);
+    const g = ctx.createGain();
+    g.gain.value = 0.07;
+    src.connect(bp);
+    bp.connect(g);
+    this.out(g, 0.3);
+    src.start(now);
+    for (let i = 0; i < 7; i++) {
+      window.setTimeout(() => this.playApertureTick(opening ? i : 7 - i), 70 + i * 110);
+    }
+  }
+
+  // ───────────────────────── wax seal: rising tension while holding
+  public startHold(): void {
+    if (!this.enabled) return;
+    const ctx = this.ensureContext();
+    if (!ctx || this.tension) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const osc2 = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc2.type = 'sine';
+    osc.frequency.value = 146.83;
+    osc2.frequency.value = 220;
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(0.05, now + 0.25);
+    osc.connect(gain);
+    osc2.connect(gain);
+    this.out(gain, 0.4);
+    osc.start(now);
+    osc2.start(now);
+    this.tension = { osc, osc2, gain };
+  }
+
+  public updateHold(progress: number): void {
+    if (!this.tension || !this.ctx) return;
+    const t = this.ctx.currentTime;
+    this.tension.osc.frequency.setTargetAtTime(146.83 * (1 + progress), t, 0.05);
+    this.tension.osc2.frequency.setTargetAtTime(220 * (1 + progress * 1.0), t, 0.05);
+    this.tension.gain.gain.setTargetAtTime(0.05 + progress * 0.05, t, 0.05);
+  }
+
+  public stopHold(): void {
+    if (!this.tension || !this.ctx) return;
+    const { osc, osc2, gain } = this.tension;
+    const t = this.ctx.currentTime;
+    gain.gain.cancelScheduledValues(t);
+    gain.gain.setTargetAtTime(0.0001, t, 0.08);
+    osc.stop(t + 0.5);
+    osc2.stop(t + 0.5);
+    this.tension = null;
+  }
+
+  // ───────────────────────── wax crack + paper unfold + chord bloom
   public playLetterUnseal(): void {
     if (!this.enabled) return;
     const ctx = this.ensureContext();
     if (!ctx) return;
     const now = ctx.currentTime;
 
-    // Soft paper rustle
-    const len = Math.floor(ctx.sampleRate * 0.35);
-    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
-    const ch = buf.getChannelData(0);
-    for (let i = 0; i < len; i++) {
-      const t = i / len;
-      const env = Math.sin(t * Math.PI) * Math.exp(-t * 1.4);
-      ch[i] = (Math.random() * 2 - 1) * env;
+    // crack: a cluster of tiny dry snaps
+    for (let i = 0; i < 9; i++) {
+      const at = now + Math.random() * 0.12;
+      const src = ctx.createBufferSource();
+      src.buffer = this.noiseBuffer(ctx, 0.02, (t) => Math.exp(-t * 14));
+      const hp = ctx.createBiquadFilter();
+      hp.type = 'highpass';
+      hp.frequency.value = 1800 + Math.random() * 2400;
+      const g = ctx.createGain();
+      g.gain.value = 0.12 + Math.random() * 0.12;
+      src.connect(hp);
+      hp.connect(g);
+      this.out(g, 0.15);
+      src.start(at);
     }
-    const noise = ctx.createBufferSource();
-    noise.buffer = buf;
+
+    // paper rustle
+    const paper = ctx.createBufferSource();
+    paper.buffer = this.noiseBuffer(ctx, 0.6, (t) => Math.sin(t * Math.PI) * Math.exp(-t * 1.2));
     const bp = ctx.createBiquadFilter();
     bp.type = 'bandpass';
-    bp.frequency.setValueAtTime(1600, now);
-    bp.Q.setValueAtTime(1.1, now);
-    const ng = ctx.createGain();
-    ng.gain.setValueAtTime(0.09, now);
-    noise.connect(bp);
-    bp.connect(ng);
-    ng.connect(ctx.destination);
-    noise.start(now);
+    bp.frequency.value = 1500;
+    bp.Q.value = 0.9;
+    const pg = ctx.createGain();
+    pg.gain.value = 0.08;
+    paper.connect(bp);
+    bp.connect(pg);
+    this.out(pg, 0.2);
+    paper.start(now + 0.18);
 
-    // Gentle three-note chord bloom (D4 - A4 - E5)
-    const notes = [293.66, 440.0, 659.25];
-    notes.forEach((freq, idx) => {
-      const osc = ctx.createOscillator();
+    // D major add9 bloom
+    [293.66, 440.0, 554.37, 659.25].forEach((f, idx) => {
+      const o = ctx.createOscillator();
       const g = ctx.createGain();
-      osc.type = 'sine';
-      const start = now + idx * 0.09;
-      osc.frequency.setValueAtTime(freq, start);
-      g.gain.setValueAtTime(0.0001, start);
-      g.gain.linearRampToValueAtTime(0.045, start + 0.05);
-      g.gain.exponentialRampToValueAtTime(0.0005, start + 1.8);
-      osc.connect(g);
-      g.connect(ctx.destination);
-      osc.start(start);
-      osc.stop(start + 1.9);
+      o.type = 'sine';
+      const s = now + 0.25 + idx * 0.11;
+      o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, s);
+      g.gain.linearRampToValueAtTime(0.04, s + 0.06);
+      g.gain.exponentialRampToValueAtTime(0.0004, s + 2.6);
+      o.connect(g);
+      this.out(g, 0.6);
+      o.start(s);
+      o.stop(s + 2.7);
+    });
+  }
+
+  // ───────────────────────── closing music box ("晚安")
+  public playMusicBox(): void {
+    if (!this.enabled) return;
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime + 0.05;
+    // A slow descending lullaby phrase in D major
+    const phrase: [number, number][] = [
+      [1174.66, 0],
+      [987.77, 0.42],
+      [880.0, 0.84],
+      [739.99, 1.26],
+      [880.0, 1.9],
+      [659.25, 2.32],
+      [587.33, 3.0],
+    ];
+    phrase.forEach(([f, dt]) => {
+      const s = now + dt;
+      [1, 3.01, 5.2].forEach((mult, i) => {
+        const o = ctx.createOscillator();
+        const g = ctx.createGain();
+        o.type = 'sine';
+        o.frequency.value = f * mult;
+        const peak = [0.05, 0.012, 0.004][i];
+        g.gain.setValueAtTime(0.0001, s);
+        g.gain.linearRampToValueAtTime(peak, s + 0.006);
+        g.gain.exponentialRampToValueAtTime(0.0002, s + 1.8 - i * 0.5);
+        o.connect(g);
+        this.out(g, 0.7);
+        o.start(s);
+        o.stop(s + 1.9);
+      });
     });
   }
 }

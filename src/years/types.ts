@@ -66,6 +66,11 @@ export interface AnnualLetter {
   postscript: string;
 }
 
+export interface FrameNote {
+  title: string;
+  caption: string;
+}
+
 export interface AnnualReport {
   year: string;
   title: string;
@@ -91,6 +96,7 @@ export interface AnnualReport {
     summary: string;
   };
   monthly: MonthlyPoint[];
+  frames?: FrameNote[];
   seasons: SeasonChapter[];
   discoveries: DiscoveryItem[];
   works: WorkItem[];

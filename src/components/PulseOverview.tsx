@@ -1,7 +1,31 @@
 import { useMemo, useState } from 'react';
-import type { AnnualReport } from '../years/types';
+import type { AnnualReport, HighlightStat } from '../years/types';
 import { soundscape } from '../lib/soundscape';
 import { useReveal } from '../hooks/useReveal';
+import { useCountUpText, useInView } from '../lib/motion';
+
+function MetricCard({ item, index }: { item: HighlightStat; index: number }) {
+  const [ref, inView] = useInView<HTMLDivElement>({ threshold: 0.4 });
+  const value = useCountUpText(item.value, inView, 1500 + index * 180);
+  return (
+    <div
+      ref={ref}
+      className={`metric-card ${inView ? 'metric-card--in' : ''}`}
+      data-tilt="7"
+      style={{ ['--d' as string]: `${index * 90}ms` }}
+    >
+      <span className="metric-card__glare" aria-hidden="true" />
+      <span className="metric-card__idx" aria-hidden="true">
+        {String(index + 1).padStart(2, '0')} / 04
+      </span>
+      <div className="metric-card__value" aria-label={item.value}>
+        {value}
+      </div>
+      <div className="metric-card__label">{item.label}</div>
+      <p className="metric-card__note">{item.note}</p>
+    </div>
+  );
+}
 
 interface PulseOverviewProps {
   report: AnnualReport;
@@ -122,17 +146,12 @@ export function PulseOverview({ report }: PulseOverviewProps) {
         </p>
 
         <div className="metrics-strip">
-          {report.highlights.map((item) => (
-            <div key={item.label} className="metric-card">
-              <div className="metric-card__value">{item.value}</div>
-              <div className="metric-card__label">{item.label}</div>
-              <p className="metric-card__note">{item.note}</p>
-            </div>
+          {report.highlights.map((item, i) => (
+            <MetricCard key={item.label} item={item} index={i} />
           ))}
         </div>
 
-        {/* 365-Day Darkroom Contact Sheet */}
-        <div className="optical-panel">
+        <div className={`optical-panel ${visible ? 'optical-panel--develop' : ''}`} data-spot>
           <div className="optical-panel__head">
             <h3 className="optical-panel__title">{report.year} 全年 365 日接触印相</h3>
             <div className="optical-panel__readout">
@@ -201,12 +220,14 @@ export function PulseOverview({ report }: PulseOverviewProps) {
                 return (
                   <rect
                     key={cell.dateStr}
+                    className={`heat-cell ${cell.val > 0 ? 'heat-cell--lit' : ''} ${isSelected ? 'heat-cell--sel' : ''}`}
                     x={x}
                     y={y}
                     width={12}
                     height={12}
                     rx={2.5}
                     fill={heatColor(cell.val, report.heatmap.maxDayValue)}
+                    style={{ ['--c' as string]: cell.col, cursor: 'pointer' }}
                     stroke={
                       isSelected
                         ? '#5ce1e6'
@@ -215,7 +236,6 @@ export function PulseOverview({ report }: PulseOverviewProps) {
                           : 'transparent'
                     }
                     strokeWidth={isSelected ? 1.6 : 1}
-                    style={{ cursor: 'pointer' }}
                     onMouseEnter={() => setSelectedDayIdx(cell.idx)}
                     onClick={() => handleSelectDay(cell.idx)}
                   />
@@ -241,7 +261,7 @@ export function PulseOverview({ report }: PulseOverviewProps) {
         </div>
 
         {/* Interactive Optical 24-Hour Astrolabe Dial vs Monthly Wave */}
-        <div className="optical-panel">
+        <div className="optical-panel" data-spot>
           <div className="optical-panel__head">
             <div>
               <h3 className="optical-panel__title">
@@ -274,7 +294,13 @@ export function PulseOverview({ report }: PulseOverviewProps) {
               </div>
             </div>
 
-            <div className="segmented-rail" role="tablist" aria-label="光影节律视图切换">
+            <div
+              className="segmented-rail segmented-rail--slider"
+              role="tablist"
+              aria-label="光影节律视图切换"
+              style={{ ['--n' as string]: 2, ['--k' as string]: chartMode === 'astrolabe' ? 0 : 1 }}
+            >
+              <span className="segmented-rail__thumb" aria-hidden="true" />
               <button
                 type="button"
                 role="tab"
@@ -315,6 +341,10 @@ export function PulseOverview({ report }: PulseOverviewProps) {
                 aria-label="2026年24小时圆形光学星盘"
               >
                 <defs>
+                  <linearGradient id="astroHand" x1="0" y1="1" x2="0" y2="0">
+                    <stop offset="0%" stopColor="rgba(92,225,230,0)" />
+                    <stop offset="100%" stopColor="rgba(92,225,230,0.9)" />
+                  </linearGradient>
                   <radialGradient id="astrolabeGlow" cx="50%" cy="50%" r="50%">
                     <stop offset="0%" stopColor="rgba(242,73,124,0.20)" />
                     <stop offset="65%" stopColor="rgba(92,225,230,0.05)" />
@@ -419,6 +449,17 @@ export function PulseOverview({ report }: PulseOverviewProps) {
                     </g>
                   );
                 })}
+
+                {/* Sweeping hand that glides to the selected hour */}
+                <g
+                  className="astro-hand"
+                  style={{ transform: `rotate(${(selectedHour / 24) * 360}deg)` }}
+                  aria-hidden="true"
+                >
+                  <line x1="180" y1="114" x2="180" y2="30" stroke="url(#astroHand)" strokeWidth="1.2" />
+                  <circle cx="180" cy="30" r="3" fill="#5ce1e6" />
+                </g>
+                <circle className="astro-orbit" cx="180" cy="180" r="128" fill="none" stroke="rgba(242,73,124,0.18)" strokeDasharray="1 7" />
 
                 {/* Center Reticle Readout */}
                 <text

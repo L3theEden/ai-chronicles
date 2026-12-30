@@ -1,6 +1,7 @@
 import type { AnnualReport } from '../years/types';
 import { FUTURE_YEAR_SLOTS } from '../years/registry';
 import { useReveal } from '../hooks/useReveal';
+import { scrollToTarget } from '../lib/motion';
 
 interface ArchiveShelfProps {
   reports: AnnualReport[];
@@ -27,9 +28,11 @@ export function ArchiveShelf({ reports, activeYear, onSelectYear }: ArchiveShelf
           {reports.map((r) => {
             const isActive = r.year === activeYear;
             return (
-              <div key={r.year} className="archive-vault">
+              <div key={r.year} className="archive-vault" data-tilt="4">
+                <span className="archive-vault__glare" aria-hidden="true" />
                 <div className="archive-vault__code">
-                  REEL {r.year} · {isActive ? 'NOW VIEWING' : 'ARCHIVED'}
+                  <span>REEL {r.year} · {isActive ? 'NOW VIEWING' : 'ARCHIVED'}</span>
+                  <span className="archive-vault__iso">ISO 3200</span>
                 </div>
                 <div className="archive-vault__year">{r.year}</div>
                 <div className="archive-vault__title">{r.title}</div>
@@ -41,19 +44,28 @@ export function ArchiveShelf({ reports, activeYear, onSelectYear }: ArchiveShelf
                     style={{ marginTop: '1.15rem' }}
                     onClick={() => {
                       onSelectYear(r.year);
-                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                      scrollToTarget(0, 0);
                     }}
                   >
                     切换至 {r.year} 卷
                   </button>
-                ) : null}
+                ) : (
+                  <div className="archive-vault__meta mono">
+                    <span>{r.heatmap.activeDays} FRAMES</span>
+                    <span>·</span>
+                    <span>{r.dateRange}</span>
+                  </div>
+                )}
               </div>
             );
           })}
 
           {FUTURE_YEAR_SLOTS.map((slot) => (
-            <div key={slot.year} className="archive-vault archive-vault--future">
-              <div className="archive-vault__code">REEL {slot.year} · UNEXPOSED</div>
+            <div key={slot.year} className="archive-vault archive-vault--future" data-spot>
+              <div className="archive-vault__code">
+                <span>REEL {slot.year} · UNEXPOSED</span>
+                <span className="archive-vault__iso">SEALED</span>
+              </div>
               <div className="archive-vault__year">{slot.year}</div>
               <div className="archive-vault__title">{slot.status}</div>
               <p className="archive-vault__note">{slot.note}</p>
