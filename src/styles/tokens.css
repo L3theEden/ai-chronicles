@@ -1,0 +1,144 @@
+:root {
+  /* Nocturnal Ink & Ember Almanac palette */
+  --bg-ink: #0b111a;
+  --bg-elevated: #121b28;
+  --bg-hover: #182334;
+  --border-subtle: #1f2d40;
+  --border-strong: #2f425c;
+
+  --text-primary: #eef2f6;
+  --text-muted: #9aa8bc;
+  --text-soft: #7f91a8;
+
+  /* Single deliberate Prometheus Ember accent */
+  --accent: #e86a33;
+  --accent-soft: rgba(232, 106, 51, 0.16);
+  --accent-muted: #f08857;
+
+  /* Archival Paper Folio palette (for the 2026 Letter) */
+  --paper-bg: #f5f7fa;
+  --paper-surface: #ffffff;
+  --paper-border: #dce2ea;
+  --paper-ink: #131a24;
+  --paper-muted: #4b5a6e;
+  --paper-accent: #c85220;
+
+  /* Strict 2-font pairing */
+  --font-serif: 'Noto Serif SC', 'Songti SC', 'STSong', Georgia, serif;
+  --font-sans: 'Noto Sans SC', -apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif;
+
+  /* Strict 3-size body scale (Hero H1 and Navbar wordmark exempt) */
+  --text-heading: clamp(1.75rem, 2.8vw, 2.35rem);
+  --text-body: 1.0625rem;
+  --text-sm: 0.875rem;
+
+  /* Layout & motion */
+  --container-max: 1120px;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-fast: 180ms;
+  --dur-med: 240ms;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+  background-color: var(--bg-ink);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: 16px;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  margin: 0;
+  background-color: var(--bg-ink);
+  color: var(--text-primary);
+  font-size: var(--text-body);
+  line-height: 1.75;
+  overflow-x: hidden;
+}
+
+h1,
+h2,
+h3,
+p,
+ul,
+ol,
+figure,
+blockquote {
+  margin: 0;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+
+button:focus-visible,
+a:focus-visible,
+select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.container {
+  width: 100%;
+  max-width: var(--container-max);
+  margin-inline: auto;
+  padding-inline: clamp(1.25rem, 4vw, 2.75rem);
+}
+
+.section-block {
+  padding-block: clamp(4.5rem, 9vw, 7.5rem);
+  border-top: 1px solid var(--border-subtle);
+  scroll-margin-top: 72px;
+}
+
+.section-title {
+  font-family: var(--font-serif);
+  font-size: var(--text-heading);
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  color: var(--text-primary);
+}
+
+.section-intro {
+  margin-top: 1rem;
+  max-width: 62ch;
+  font-size: var(--text-body);
+  color: var(--text-muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
